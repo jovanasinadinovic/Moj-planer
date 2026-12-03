@@ -257,7 +257,7 @@ let classCatalog=['II-7','I-3','I-2'];
 try{classCatalog=JSON.parse(localStorage.getItem('moj-planer-classes')||'null')||classCatalog}catch{}
 function saveSchoolYears(){localStorage.setItem('moj-planer-school-years',JSON.stringify(schoolYears));localStorage.setItem('moj-planer-active-year',schoolYear.label);document.getElementById('sidebarYearLabel').textContent=schoolYear.label;}
 function saveTimetable(){timetableStore[schoolYear.label]=timetableRows;localStorage.setItem('moj-planer-timetables',JSON.stringify(timetableStore));localStorage.setItem('moj-planer-classes',JSON.stringify(classCatalog));}
-function saveScheduleBuilder(){scheduleClassesStore[schoolYear.label]=scheduleClasses;weeklyAssignmentsStore[schoolYear.label]=weeklyAssignments;localStorage.setItem('moj-planer-class-cards',JSON.stringify(scheduleClassesStore));localStorage.setItem('moj-planer-weekly-assignments',JSON.stringify(weeklyAssignmentsStore));}
+function saveScheduleBuilder(){scheduleClassesStore[schoolYear.label]=scheduleClasses;weeklyAssignmentsStore[schoolYear.label]=weeklyAssignments;curriculumScheduleIndexCache=null;localStorage.setItem('moj-planer-class-cards',JSON.stringify(scheduleClassesStore));localStorage.setItem('moj-planer-weekly-assignments',JSON.stringify(weeklyAssignmentsStore));}
 function yearDateRange(y){const a=parse(y.start),b=parse(y.end);return `${a.getDate()}. ${months[a.getMonth()]} ${a.getFullYear()}. – ${b.getDate()}. ${months[b.getMonth()]} ${b.getFullYear()}.`;}
 
 const schoolBreaks=[
@@ -315,8 +315,134 @@ let selectedUnitId=null;
 function saveUnitOverrides(){localStorage.setItem('moj-planer-unit-overrides',JSON.stringify(unitOverrides));}
 function saveUnitSections(){localStorage.setItem('moj-planer-unit-sections',JSON.stringify(unitSectionState));}
 function mergedUnit(row){return {...row,...(unitOverrides[row.id]||{})};}
-function subjectUnits(subject){return (notionLessonRows2026_27[subject]||[]).map(mergedUnit);}
-function findUnit(id){for(const [subject,rows] of Object.entries(notionLessonRows2026_27)){const row=rows.find(x=>x.id===id);if(row)return {subject,row:mergedUnit(row)};}return null;}
+let curriculumScheduleIndexCache=null;
+function curriculumNormalize(value){
+ const cyr={а:"a",б:"b",в:"v",г:"g",д:"d",ђ:"dj",е:"e",ж:"z",з:"z",и:"i",ј:"j",к:"k",л:"l",љ:"lj",м:"m",н:"n",њ:"nj",о:"o",п:"p",р:"r",с:"s",т:"t",ћ:"c",у:"u",ф:"f",х:"h",ц:"c",ч:"c",џ:"dz",ш:"s"};
+ return String(value||"").toLowerCase().replace(/[а-яђјљњћџ]/g,ch=>cyr[ch]||ch).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"dj").replace(/[^a-z0-9]+/g," ").trim();
+}
+function curriculumSubjectKey(value){
+ const n=curriculumNormalize(value);
+ if(n.includes("osnove nacrtne geometrije")||n.includes("osnova nacrtne geometrije"))return "osnove nacrtne geometrije";
+ if(n.includes("nacrtna geometrija i tehnicko crtanje"))return "nacrtna geometrija i tehnicko crtanje";
+ if(n.includes("statika"))return "statika";
+ if(n.includes("tehnologija rada"))return "tehnologija rada";
+ if(n.includes("kultura stanovanja"))return "kultura stanovanja";
+ if(n.includes("tehnologija gradjevinskih radova")||n==="tehnologija")return "tehnologija gradjevinskih radova";
+ if(n.includes("nacrtna geometrija"))return "nacrtna geometrija";
+ return n;
+}
+function curriculumClassKey(value){
+ const n=String(value||"").toUpperCase().replace(/\s/g,"");
+ const m=n.match(/^(IV|III|II|I)-(\d+)$/);
+ if(m)return ({I:"1",II:"2",III:"3",IV:"4"}[m[1]])+"-"+m[2];
+ return n;
+}
+function curriculumGroupKey(value){
+ const n=curriculumNormalize(value);
+ if(!n||n.includes("celo odeljenje"))return "all";
+ if(n.includes("1 grupa"))return "1";
+ if(n.includes("2 grupa"))return "2";
+ return n;
+}
+function curriculumCardMode(card){
+ const n=curriculumNormalize(card&&card.lessonType);
+ if(n.includes("predavanje"))return "theory";
+ if(n.includes("vezbe"))return "practice";
+ return "other";
+}
+function curriculumRowMode(row,modes){
+ if(modes.length===1)return modes[0];
+ const type=curriculumNormalize(row.type);
+ if(type.includes("teorija")&&modes.includes("theory"))return "theory";
+ if(type.includes("vezbe")&&modes.includes("practice"))return "practice";
+ if((type.includes("provera")||type.includes("sistematizacija"))&&modes.includes("practice"))return "practice";
+ return modes[0]||"other";
+}
+function getCurriculumScheduleIndex(){
+ if(curriculumScheduleIndexCache)return curriculumScheduleIndexCache;
+ const byLessonId={},byOccurrence={};
+ const subjectsByKey=new Map(notionSubjects2026_27.map(s=>[s.notionSubject,s]));
+ for(const subjectName of Object.keys(notionLessonRows2026_27)){
+  const subject=subjectsByKey.get(subjectName);
+  if(!subject)continue;
+  const rows=notionLessonRows2026_27[subjectName]||[];
+  const allCards=scheduleClasses.filter(card=>
+   curriculumClassKey(card.group)===curriculumClassKey(subject.className)&&
+   curriculumSubjectKey(card.subject)===curriculumSubjectKey(subject.name)
+  );
+  if(!allCards.length)continue;
+  const groups=[...new Set(rows.map(row=>curriculumGroupKey(row.group)))];
+  for(const group of groups){
+   const groupRows=rows.filter(row=>curriculumGroupKey(row.group)===group);
+   let cards=allCards.filter(card=>curriculumGroupKey(card.groupName)===group);
+   if(!cards.length&&allCards.length===1)cards=allCards;
+   if(!cards.length)continue;
+   const modes=[...new Set(cards.map(curriculumCardMode))];
+   const rowsByMode={};
+   groupRows.forEach(row=>{
+    const mode=curriculumRowMode(row,modes);
+    (rowsByMode[mode]||(rowsByMode[mode]=[])).push(row);
+   });
+   for(const mode of Object.keys(rowsByMode)){
+    const trackCards=cards.filter(card=>mode==="other"||curriculumCardMode(card)===mode);
+    if(!trackCards.length)continue;
+    const cardIds=new Set(trackCards.map(card=>card.id));
+    const occurrences=[];
+    let current=parse(schoolYear.start),last=parse(schoolYear.end);
+    while(current<=last){
+     const date=key(current),dayIndex=(current.getDay()+6)%7;
+     if(dayIndex<5&&schoolDayInfo(date).type==="working"){
+      const regime=getScheduleRegime(date);
+      if(regime){
+       weeklyAssignments.forEach(a=>{
+        if(a.parity!==regime.parity||a.day!==dayIndex||!cardIds.has(a.classId))return;
+        const p=timetablePeriods.find(x=>x.id===a.periodId);
+        if(p)occurrences.push({date,assignmentId:a.id,start:p.start});
+       });
+      }
+     }
+     current=plus(current,1);
+    }
+    occurrences.sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+    const trackRows=rowsByMode[mode].slice().sort((a,b)=>(a.order??999999)-(b.order??999999)||(a.period??99)-(b.period??99)||String(a.id).localeCompare(String(b.id)));
+    trackRows.forEach(row=>{
+     const ordinal=Number(row.order);
+     if(!Number.isFinite(ordinal)||ordinal<1)return;
+     const occurrence=occurrences[ordinal-1];
+     if(!occurrence)return;
+     byLessonId[row.id]=occurrence;
+     const occurrenceKey=occurrence.assignmentId+"|"+occurrence.date;
+     (byOccurrence[occurrenceKey]||(byOccurrence[occurrenceKey]=[])).push(row.id);
+    });
+   }
+  }
+ }
+ curriculumScheduleIndexCache={byLessonId,byOccurrence};
+ return curriculumScheduleIndexCache;
+}
+function getCurriculumUnitsForOccurrence(assignmentId,date){
+ const ids=getCurriculumScheduleIndex().byOccurrence[assignmentId+"|"+date]||[];
+ return ids.map(id=>findUnit(id)?.row).filter(Boolean);
+}
+function getCurriculumDateForLesson(id){
+ return getCurriculumScheduleIndex().byLessonId[id]?.date||"";
+}
+function subjectUnits(subject){
+ return (notionLessonRows2026_27[subject]||[]).map(row=>{
+  const data=mergedUnit(row),override=unitOverrides[row.id]||{};
+  return {...data,date:Object.prototype.hasOwnProperty.call(override,"date")?override.date:getCurriculumDateForLesson(row.id)};
+ });
+}
+function findUnit(id){
+ for(const [subject,rows] of Object.entries(notionLessonRows2026_27)){
+  const row=rows.find(x=>x.id===id);
+  if(row){
+   const override=unitOverrides[id]||{},data=mergedUnit(row);
+   return {subject,row:{...data,date:Object.prototype.hasOwnProperty.call(override,"date")?override.date:getCurriculumDateForLesson(id)}};
+  }
+ }
+ return null;
+}
 function toggleUnitSection(section){const key=selectedSubjectId+'|'+section;unitSectionState[key]=unitSectionState[key]===false?true:false;saveUnitSections();renderSubjectUnitTable();}
 function toggleUnitSectionOpen(subjectId,section){const key=subjectId+'|'+section;unitSectionState[key]=unitSectionState[key]===false?true:false;saveUnitSections();renderSubjectUnitTable();}
 function unitSectionIsOpen(section){const key=selectedSubjectId+'|'+section;return unitSectionState[key]!==false;}
