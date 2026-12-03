@@ -155,6 +155,14 @@
 
 
 /* Inline status editing in lesson table */
+
+.unit-status-select.moved{background-color:#f7eadc;color:#9a7049}
+.unit-status-select.cancelled{background-color:#f7e7e6;color:#a65f5b}
+.unit-section-heading.moved .unit-section-label{color:#9a7049}
+.unit-section-heading.cancelled .unit-section-label{color:#a65f5b}
+.unit-section-heading.moved{background:#fdfaf6}
+.unit-section-heading.cancelled{background:#fdf9f8}
+
 .unit-status-select{appearance:none;-webkit-appearance:none;border:0;border-radius:7px;padding:7px 22px 7px 10px;min-width:88px;max-width:125px;cursor:pointer;font:700 9px Manrope;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 10px) 50%,calc(100% - 6px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat;outline:none}
 .unit-status-select.done{background-color:#e6f1e9;color:#527f63}
 .unit-status-select.planned{background-color:#e8f0f8;color:#557ba6}
@@ -380,10 +388,10 @@ function changeSubjectUnitPage(delta){subjectUnitPage=Math.max(0,subjectUnitPage
 function renderSubjectDetail(){
  const s=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!s){renderSubjects();return;}
  const rows=notionLessonRows2026_27[s.notionSubject]||[];
- const currentRows=subjectUnits(s.notionSubject),held=currentRows.filter(x=>x.status==='Одржано').length,planned=currentRows.filter(x=>x.status==='Планирано').length,other=currentRows.filter(x=>!x.status).length;
+ const currentRows=subjectUnits(s.notionSubject),held=currentRows.filter(x=>x.status==='Одржано').length,planned=currentRows.filter(x=>x.status==='Планирано').length,other=currentRows.filter(x=>x.status!=='Одржано'&&x.status!=='Планирано').length;
  document.getElementById('mainContent').innerHTML=`<div class="content">
  <div class="subject-detail-head"><button class="subject-back" onclick="backToSubjects()" title="Назад на предмете">‹</button><div class="subject-mark" style="background:${s.background};color:${s.color};width:40px;height:40px">${s.icon}</div><div class="subject-detail-title"><div class="eyebrow">ПРЕДМЕТ · ОДЕЉЕЊЕ ${s.className}</div><h1>${esc(s.name)}</h1><p>${s.hours} часова годишње · школска година 2026/27</p></div></div>
- <div class="unit-status-grid"><div class="unit-status-card done"><span>ОДРЖАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${held}</b><small>Преузето из Notion-а</small></div><div class="unit-status-card planned"><span>ПЛАНИРАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${planned}</b><small>Према плану наставе</small></div><div class="unit-status-card other"><span>БЕЗ УПИСАНОГ СТАТУСА</span><b>${other}</b><small>Посебно издвојени записи</small></div></div>
+ <div class="unit-status-grid"><div class="unit-status-card done"><span>ОДРЖАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${held}</b><small>Преузето из Notion-а</small></div><div class="unit-status-card planned"><span>ПЛАНИРАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${planned}</b><small>Према плану наставе</small></div><div class="unit-status-card other"><span>ОСТАЛИ СТАТУСИ</span><b>${other}</b><small>Померање, отказано и без статуса</small></div></div>
  <section class="panel subject-units-panel"><div class="panel-head"><div><div class="kicker">ЕВИДЕНЦИЈА НАСТАВЕ</div><h2>Наставне јединице <span class="unit-total-badge">${rows.length}</span></h2></div><span class="subject-class">${s.className}</span></div>
  <div class="unit-table-controls"><label class="unit-search"><span>⌕</span><input id="subjectUnitSearch" type="search" placeholder="Претражи наставне јединице..." value="${esc(subjectUnitSearch)}" oninput="filterSubjectUnits(this.value)"></label><div class="unit-filter-tabs" id="unitFilterTabs"></div></div>
  <div id="subjectUnitTable"></div>
@@ -395,8 +403,10 @@ function renderSubjectDetail(){
 function renderSubjectUnitTable(){
  const s=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!s)return;
  const all=subjectUnits(s.notionSubject);
- const held=all.filter(x=>x.status==='Одржано').length,planned=all.filter(x=>x.status==='Планирано').length,other=all.filter(x=>!x.status).length;
+ const held=all.filter(x=>x.status==='Одржано').length,planned=all.filter(x=>x.status==='Планирано').length,moved=all.filter(x=>x.status==='Померање').length,cancelled=all.filter(x=>x.status==='Отказано').length,other=all.filter(x=>!x.status).length;
  const filters=[['all','Све',all.length],['Одржано','Одржано',held],['Планирано','Планирано',planned]];
+ if(moved)filters.push(['Померање','Померање',moved]);
+ if(cancelled)filters.push(['Отказано','Отказано',cancelled]);
  if(other)filters.push(['Без статуса','Без статуса',other]);
  const tabs=document.getElementById('unitFilterTabs');
  if(tabs)tabs.innerHTML=filters.map(([key,label,count])=>`<button class="unit-filter-tab ${activeUnitFilter===key?'active':''}" onclick="setUnitFilter('${key}')">${label}<b>${count}</b></button>`).join('');
@@ -404,7 +414,7 @@ function renderSubjectUnitTable(){
  let filtered=all.filter(x=>activeUnitFilter==='all'||(activeUnitFilter==='Без статуса'?!x.status:x.status===activeUnitFilter));
  if(query)filtered=filtered.filter(x=>[x.title,x.module,x.type,x.group,x.date,x.notes].join(' ').toLocaleLowerCase('sr-RS').includes(query));
  filtered.sort((a,b)=>{if(a.date&&b.date&&a.date!==b.date)return a.date.localeCompare(b.date);if(a.date&&!b.date)return -1;if(!a.date&&b.date)return 1;return (a.order??9999)-(b.order??9999)||(a.period??99)-(b.period??99);});
- const groups=[{key:'Одржано',label:'Одржано',css:'done'},{key:'Планирано',label:'Планирано',css:'planned'},{key:'Без статуса',label:'Без статуса',css:'unset'}];
+ const groups=[{key:'Одржано',label:'Одржано',css:'done'},{key:'Планирано',label:'Планирано',css:'planned'},{key:'Померање',label:'Померање',css:'moved'},{key:'Отказано',label:'Отказано',css:'cancelled'},{key:'Без статуса',label:'Без статуса',css:'unset'}];
  const renderGroup=g=>{
   const rows=filtered.filter(x=>g.key==='Без статуса'?!x.status:x.status===g.key);
   if(!rows.length)return '';
