@@ -229,6 +229,56 @@
 .copy-unit-btn:hover{border-color:#aabbd0;color:#557ba6;background:#f6f9fc}
 .copy-unit-btn.copied{color:#568269;border-color:#b9d6c3;background:#eef7f0}
 .calendar-event-chip{font-weight:700!important}.schedule-event.calendar-entry{border-left-width:5px}.schedule-event.calendar-entry b{color:#26364a!important}.schedule-event.calendar-entry span,.schedule-event.calendar-entry small{color:#40536a!important}
+
+/* Mobile readability: larger text and touch targets on phones */
+@media(max-width:720px){
+  html{font-size:16px}
+  body{font-size:16px}
+  .topbar{height:64px;padding:0 16px}
+  .crumb{font-size:14px}
+  .content{padding:25px 16px 24px}
+  .eyebrow,.kicker{font-size:11px;letter-spacing:1.25px}
+  .welcome{margin-bottom:26px}
+  .welcome h1{font-size:29px;line-height:1.2}
+  .welcome p{font-size:16px;max-width:none;line-height:1.5}
+  .welcome .primary{font-size:14px;min-height:46px;padding:0 14px}
+  .primary,.secondary{font-size:14px;min-height:44px;padding:0 14px}
+  .icon-btn{width:42px;height:42px;font-size:17px}
+  .stats{gap:10px}
+  .stat{min-height:142px;padding:16px}
+  .stat-label{font-size:14px;line-height:1.35}
+  .stat-val{font-size:27px}
+  .unit{font-size:14px}
+  .stat-foot{font-size:13px;line-height:1.4}
+  .panel-head{padding:16px;gap:12px}
+  .panel-head h2,.panel-title{font-size:19px}
+  .month{font-size:18px}
+  .views button{font-size:12px;padding:9px 10px;min-height:38px}
+  .weekdays div{font-size:11px}
+  .cell{min-height:76px;padding:7px 4px}
+  .daynum{min-width:25px;height:25px;font-size:12px}
+  .event{font-size:9px;line-height:1.3;padding:4px 3px}
+  .legend span{font-size:11px}
+  .app-footer{font-size:11px}
+  .nav button{min-height:48px;font-size:15px}
+  .nav-label{font-size:11px}
+  .year-label strong{font-size:15px}
+  .field,.field label,.modal label{font-size:14px}
+  .field input,.field select,.field textarea,
+  input,select,textarea{font-size:16px;min-height:42px}
+  .modal{width:min(94vw,560px);padding:22px}
+  .modal h2{font-size:22px}
+  .modal-sub,.modal-info{font-size:14px;line-height:1.5}
+}
+@media(max-width:430px){
+  .welcome{display:block}
+  .welcome .primary{margin-top:12px}
+  .stat{min-height:136px}
+  .stat-val{font-size:25px}
+  .cell{min-height:70px}
+  .event{font-size:8px}
+  .views button{font-size:11px;padding:8px 7px}
+}
 </style>
 </head>
 <body>
