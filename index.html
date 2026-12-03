@@ -177,6 +177,12 @@
 .scheduled-curriculum-list>button:hover{color:#557ba6;background:#f6f9fc}
 .scheduled-curriculum-empty{margin:16px 0;padding:11px;border-radius:8px;background:#fafbfc;color:#929ca8;font-size:10px}
 
+
+/* Save feedback for lesson editor */
+.unit-editor-saved-note.is-saved{color:#568269;font-weight:650}
+.unit-editor-saved-note.is-error{color:#aa625b;font-weight:650}
+.unit-editor-saved-note.is-error .save-dot{background:#bd7068}
+
 </style>
 </head>
 <body>
@@ -475,20 +481,44 @@ function changeUnitStatus(id,status){
  renderSubjectDetail();
 }
 function saveLessonPage(){
- const found=findUnit(selectedUnitId);if(!found)return;
+ const found=findUnit(selectedUnitId);
+ if(!found){alert('Наставна јединица није пронађена.');return;}
  const value=id=>document.getElementById(id)?.value??'';
  const title=value('unitEditTitle').trim();
- if(!title){alert('Unesi naziv nastavne jedinice.');return;}
- const rawDate=value('unitEditDate');
- const date=rawDate&&/^\\d{4}-\\d{2}-\\d{2}$/.test(rawDate)?rawDate:'';
- unitOverrides[selectedUnitId]={
+ if(!title){alert('Унеси назив наставне јединице.');document.getElementById('unitEditTitle')?.focus();return;}
+ const rawDate=value('unitEditDate').trim();
+ const validDate=rawDate&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(rawDate);
+ const nextEntry={
   ...(unitOverrides[selectedUnitId]||{}),
-  title,date,status:value('unitEditStatus'),type:value('unitEditType').trim(),
-  group:value('unitEditGroup').trim(),module:value('unitEditModule').trim(),
+  title,
+  status:value('unitEditStatus'),
+  type:value('unitEditType').trim(),
+  group:value('unitEditGroup').trim(),
+  module:value('unitEditModule').trim(),
   notes:value('unitEditNotes').trim()
  };
- saveUnitOverrides();
- renderLessonPage();
+ // A blank date means "use the date calculated from the timetable", not "erase it".
+ if(validDate)nextEntry.date=rawDate;
+ else delete nextEntry.date;
+ const nextOverrides={...unitOverrides,[selectedUnitId]:nextEntry};
+ try{
+  localStorage.setItem('moj-planer-unit-overrides',JSON.stringify(nextOverrides));
+  unitOverrides=nextOverrides;
+  renderLessonPage();
+  const note=document.querySelector('.unit-editor-saved-note');
+  if(note){
+   note.classList.add('is-saved');
+   note.innerHTML='<span class="save-dot"></span> Измене су успешно сачуване у овом прегледачу.';
+  }
+ }catch(error){
+  console.error('Moj planer: čuvanje nastavne jedinice nije uspelo.',error);
+  const note=document.querySelector('.unit-editor-saved-note');
+  if(note){
+   note.classList.add('is-error');
+   note.innerHTML='<span class="save-dot"></span> Чување није успело. Провери простор у прегледачу и покушај поново.';
+  }
+  alert('Измене нису сачуване. Прегледач није дозволио упис у локалну меморију. Покушај поново или преузми резервну копију.');
+ }
 }
 function resetLessonPage(){
  if(!confirm('Vrati ovu nastavnu jedinicu na vrednosti iz uvezenog Notion spiska?'))return;
