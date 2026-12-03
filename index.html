@@ -153,6 +153,14 @@
 .unit-editor-saved-note .save-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#79a68b}
 @media(max-width:640px){.unit-editor-panel{padding:15px}.unit-editor-grid{grid-template-columns:1fr}.unit-editor-wide{grid-column:auto}.unit-editor-heading{flex-direction:column}.unit-reset-button{margin-left:0}}
 
+
+/* Inline status editing in lesson table */
+.unit-status-select{appearance:none;-webkit-appearance:none;border:0;border-radius:7px;padding:7px 22px 7px 10px;min-width:88px;max-width:125px;cursor:pointer;font:700 9px Manrope;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 10px) 50%,calc(100% - 6px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat;outline:none}
+.unit-status-select.done{background-color:#e6f1e9;color:#527f63}
+.unit-status-select.planned{background-color:#e8f0f8;color:#557ba6}
+.unit-status-select.unset{background-color:#f3efe5;color:#8d7c54}
+.unit-status-select:focus{box-shadow:0 0 0 2px #9db7d344}
+
 </style>
 </head>
 <body>
@@ -306,6 +314,12 @@ function toggleUnitSectionOpen(subjectId,section){const key=subjectId+'|'+sectio
 function unitSectionIsOpen(section){const key=selectedSubjectId+'|'+section;return unitSectionState[key]!==false;}
 function openLessonPage(id){selectedUnitId=id;renderLessonPage();}
 function closeLessonPage(){selectedUnitId=null;renderSubjectDetail();}
+function changeUnitStatus(id,status){
+ const found=findUnit(id);if(!found)return;
+ unitOverrides[id]={...(unitOverrides[id]||{}),status:status||''};
+ saveUnitOverrides();
+ renderSubjectDetail();
+}
 function saveLessonPage(){
  const found=findUnit(selectedUnitId);if(!found)return;
  const value=id=>document.getElementById(id)?.value??'';
@@ -397,7 +411,10 @@ function renderSubjectUnitTable(){
   const open=unitSectionIsOpen(g.key);
   const rowHtml=rows.map((x,i)=>{
    const n=x.order??(i+1),date=x.date?(()=>{const [y,m,d]=x.date.split('-').map(Number);return `${String(d).padStart(2,'0')}.${String(m).padStart(2,'0')}.${y}.`;})():'—';
-   return `<tr class="unit-row-clickable" tabindex="0" role="button" aria-label="Otvori nastavnu jedinicu: ${esc(x.title)}" onclick="openLessonPage('${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLessonPage('${x.id}')}"><td class="unit-number">${n}</td><td class="unit-date">${date}</td><td class="unit-title-cell"><button class="unit-row-title" onclick="event.stopPropagation();openLessonPage('${x.id}')"><span class="unit-page-glyph">▤</span><b>${esc(x.title)}</b></button>${x.module?`<small>${esc(x.module)}</small>`:''}</td><td>${x.type?esc(x.type):'—'}</td><td>${x.group?esc(x.group):'—'}</td><td><span class="unit-status-pill ${g.css}">${esc(g.label)}</span></td></tr>`;
+   const currentStatus=x.status||'';
+   const statusOptions=['Планирано','Одржано','Померање','Отказано',''];
+   const statusSelect=statusOptions.map(v=>`<option value="${esc(v)}" ${v===currentStatus?'selected':''}>${v||'Без статуса'}</option>`).join('');
+   return `<tr class="unit-row-clickable" tabindex="0" role="button" aria-label="Otvori nastavnu jedinicu: ${esc(x.title)}" onclick="openLessonPage('${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLessonPage('${x.id}')}"><td class="unit-number">${n}</td><td class="unit-date">${date}</td><td class="unit-title-cell"><button class="unit-row-title" onclick="event.stopPropagation();openLessonPage('${x.id}')"><span class="unit-page-glyph">▤</span><b>${esc(x.title)}</b></button>${x.module?`<small>${esc(x.module)}</small>`:''}</td><td>${x.type?esc(x.type):'—'}</td><td>${x.group?esc(x.group):'—'}</td><td><select class="unit-status-select ${g.css}" aria-label="Промени статус наставне јединице" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="changeUnitStatus('${x.id}',this.value)">${statusSelect}</select></td></tr>`;
   }).join('');
   return `<section class="unit-status-section"><button class="unit-section-heading ${g.css}" aria-expanded="${open}" onclick="toggleUnitSectionOpen('${selectedSubjectId}','${g.key}')"><span class="unit-section-chevron ${open?'open':''}">›</span><span class="unit-section-label">${g.label}</span><span class="unit-section-count">${rows.length}</span><span class="unit-section-hint">${open?'Сакриј':'Прикажи'}</span></button>${open?`<div class="unit-table-meta">Укупно ${rows.length} јединица</div><div class="unit-table-scroll"><table class="unit-table"><thead><tr><th>Бр.</th><th>Датум</th><th>Наставна јединица</th><th>Тип часа</th><th>Група</th><th>Статус</th></tr></thead><tbody>${rowHtml}</tbody></table></div>`:''}</section>`;
  };
