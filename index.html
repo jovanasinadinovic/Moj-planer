@@ -221,6 +221,13 @@
 
 
 .unit-moved-table-note{display:block;margin-top:4px;color:#9a8052;font-size:8px;line-height:1.4}
+
+.scheduled-unit-row{display:flex;align-items:center;gap:8px;border-top:1px solid #f0f2f5}
+.scheduled-unit-row .scheduled-unit-open{flex:1;min-width:0;border:0;background:transparent;padding:9px 2px;text-align:left;color:#455468;font:600 11px/1.5 Manrope;cursor:pointer}
+.scheduled-unit-row .scheduled-unit-open:hover{color:#557ba6;background:#f6f9fc}
+.copy-unit-btn{flex:0 0 32px;width:32px;height:32px;display:grid;place-items:center;border:1px solid #e4e9ef;border-radius:8px;background:#fff;color:#758397;font:700 19px/1 Arial;cursor:pointer}
+.copy-unit-btn:hover{border-color:#aabbd0;color:#557ba6;background:#f6f9fc}
+.copy-unit-btn.copied{color:#568269;border-color:#b9d6c3;background:#eef7f0}
 </style>
 </head>
 <body>
@@ -860,13 +867,35 @@ function saveRegime(e,id){
 }
 function toggleRegime(id){const r=scheduleRegimes.find(x=>x.id===id);if(!r)return;r.active=r.active===false?true:false;saveScheduleRegimes();renderRegimes();}
 function deleteRegime(id){const r=scheduleRegimes.find(x=>x.id===id);if(!r)return;if(!confirm(`Obrisati period „${r.name}”?`))return;scheduleRegimes=scheduleRegimes.filter(x=>x.id!==id);saveScheduleRegimes();renderRegimes();}
+function copyScheduledUnitTitle(button){
+ const title=button?.dataset?.title||'';
+ if(!title)return;
+ const copied=()=>{
+  const original=button.textContent;
+  button.textContent='✓';
+  button.classList.add('copied');
+  button.title='Kopirano';
+  setTimeout(()=>{if(button.isConnected){button.textContent=original;button.classList.remove('copied');button.title='Kopiraj naziv';}},1600);
+ };
+ const fallback=()=>{
+  const field=document.createElement('textarea');
+  field.value=title;field.setAttribute('readonly','');
+  field.style.position='fixed';field.style.opacity='0';field.style.left='-9999px';
+  document.body.appendChild(field);field.select();
+  let ok=false;try{ok=document.execCommand('copy')}catch(e){}
+  field.remove();
+  if(ok)copied();else{button.title='Kopiranje nije uspelo';button.textContent='!';}
+ };
+ if(navigator.clipboard?.writeText){navigator.clipboard.writeText(title).then(copied).catch(fallback);}else fallback();
+}
+
 function openScheduledOccurrence(assignmentId,date){
  const a=weeklyAssignments.find(x=>x.id===assignmentId),c=a&&getClassCard(a.classId),p=a&&timetablePeriods.find(x=>x.id===a.periodId),regime=getScheduleRegime(date);
  if(!a||!c||!p)return;
  const day=parse(date),detail=[c.lessonType||'Predavanje',c.group,c.groupName?'Grupa '+c.groupName:'',c.room?'Učionica '+c.room:''].filter(Boolean).join(' · ');
  const units=getCurriculumUnitsForOccurrence(assignmentId,date);
  const unitsHtml=units.length
-  ?'<div class="scheduled-curriculum-list"><b>Наставне јединице за овај час</b>'+units.map(u=>'<button type="button" onclick="closeModal();openLessonPage(\''+u.id+'\')">▤ '+esc(u.title)+'</button>').join('')+'</div>'
+  ?'<div class="scheduled-curriculum-list"><b>Наставне јединице за овај час</b>'+units.map(u=>'<div class="scheduled-unit-row"><button class="scheduled-unit-open" type="button" onclick="closeModal();openLessonPage(\\''+u.id+'\\')">▤ '+esc(u.title)+'</button><button class="copy-unit-btn" type="button" data-title="'+esc(u.title)+'" aria-label="Kopiraj naziv nastavne jedinice" title="Kopiraj naziv" onclick="copyScheduledUnitTitle(this)">▢</button></div>').join('')+'</div>'
   :'<div class="scheduled-curriculum-empty">За овај термин још није повезана наставна јединица.</div>';
  document.getElementById('overlay').innerHTML=
   '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">'+
