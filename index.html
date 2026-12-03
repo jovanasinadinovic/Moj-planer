@@ -345,77 +345,88 @@ function curriculumGroupKey(value){
  if(n.includes("2 grupa"))return "2";
  return n;
 }
-function curriculumCardMode(card){
+function getCurriculumCardType(card){
  const n=curriculumNormalize(card&&card.lessonType);
  if(n.includes("predavanje"))return "theory";
  if(n.includes("vezbe"))return "practice";
  return "other";
 }
-function curriculumRowMode(row,modes){
- if(modes.length===1)return modes[0];
- const type=curriculumNormalize(row.type);
- if(type.includes("teorija")&&modes.includes("theory"))return "theory";
- if(type.includes("vezbe")&&modes.includes("practice"))return "practice";
- if((type.includes("provera")||type.includes("sistematizacija"))&&modes.includes("practice"))return "practice";
- return modes[0]||"other";
+function curriculumRowType(row){
+ const n=curriculumNormalize(row&&row.type);
+ if(n.includes("teorija"))return "theory";
+ if(n.includes("vezbe"))return "practice";
+ if(n.includes("provera")||n.includes("sistematizacija"))return "practice";
+ return "other";
 }
 function getCurriculumScheduleIndex(){
  if(curriculumScheduleIndexCache)return curriculumScheduleIndexCache;
- const byLessonId={},byOccurrence={};
- const subjectsByKey=new Map(notionSubjects2026_27.map(s=>[s.notionSubject,s]));
- for(const subjectName of Object.keys(notionLessonRows2026_27)){
-  const subject=subjectsByKey.get(subjectName);
-  if(!subject)continue;
-  const rows=notionLessonRows2026_27[subjectName]||[];
-  const allCards=scheduleClasses.filter(card=>
-   curriculumClassKey(card.group)===curriculumClassKey(subject.className)&&
-   curriculumSubjectKey(card.subject)===curriculumSubjectKey(subject.name)
-  );
-  if(!allCards.length)continue;
-  const groups=[...new Set(rows.map(row=>curriculumGroupKey(row.group)))];
-  for(const group of groups){
-   const groupRows=rows.filter(row=>curriculumGroupKey(row.group)===group);
-   let cards=allCards.filter(card=>curriculumGroupKey(card.groupName)===group);
-   if(!cards.length&&allCards.length===1)cards=allCards;
-   if(!cards.length)continue;
-   const modes=[...new Set(cards.map(curriculumCardMode))];
-   const rowsByMode={};
-   groupRows.forEach(row=>{
-    const mode=curriculumRowMode(row,modes);
-    (rowsByMode[mode]||(rowsByMode[mode]=[])).push(row);
-   });
-   for(const mode of Object.keys(rowsByMode)){
-    const trackCards=cards.filter(card=>mode==="other"||curriculumCardMode(card)===mode);
-    if(!trackCards.length)continue;
-    const cardIds=new Set(trackCards.map(card=>card.id));
-    const occurrences=[];
-    let current=parse(schoolYear.start),last=parse(schoolYear.end);
-    while(current<=last){
-     const date=key(current),dayIndex=(current.getDay()+6)%7;
-     if(dayIndex<5&&schoolDayInfo(date).type==="working"){
-      const regime=getScheduleRegime(date);
-      if(regime){
-       weeklyAssignments.forEach(a=>{
-        if(a.parity!==regime.parity||a.day!==dayIndex||!cardIds.has(a.classId))return;
-        const p=timetablePeriods.find(x=>x.id===a.periodId);
-        if(p)occurrences.push({date,assignmentId:a.id,start:p.start});
-       });
-      }
+ const byLessonId={},byOccurrence={},rowsBySlot={};
+ for(const [subjectName,rows] of Object.entries(notionLessonRows2026_27)){
+  for(const row of rows){
+   const slotId=row.scheduleId;
+   if(!slotId||!notionScheduleSlots2026_27[slotId])continue;
+   (rowsBySlot[slotId]||(rowsBySlot[slotId]=[])).push({...row,sourceSubject:subjectName});
+  }
+ }
+ for(const [slotId,slotRows] of Object.entries(rowsBySlot)){
+  const slot=notionScheduleSlots2026_27[slotId];
+  const assignments=weeklyAssignments.filter(a=>{
+   if(a.parity!==slot.parity||a.day!==slot.day||a.periodId!==slot.periodId)return false;
+   const card=getClassCard(a.classId);
+   if(!card)return false;
+   return curriculumClassKey(card.group)===curriculumClassKey(slot.className)&&
+    curriculumSubjectKey(card.subject)===curriculumSubjectKey(slot.subject)&&
+    curriculumGroupKey(card.groupName)===curriculumGroupKey(slot.group);
+  });
+  if(!assignments.length)continue;
+  const tracks=[];
+  if(assignments.length===1){
+   tracks.push({assignment:assignments[0],rows:slotRows});
+  }else{
+   for(const assignment of assignments){
+    const card=getClassCard(assignment.classId),mode=getCurriculumCardType(card);
+    const rows=slotRows.filter(row=>curriculumRowType(row)===mode||(mode==="other"&&curriculumRowType(row)==="other"));
+    if(rows.length)tracks.push({assignment,rows});
+   }
+  }
+  for(const track of tracks){
+   const assignment=track.assignment;
+   const period=timetablePeriods.find(p=>p.id===assignment.periodId);
+   if(!period)continue;
+   const occurrences=[];
+   let current=parse(schoolYear.start),last=parse(schoolYear.end);
+   while(current<=last){
+    const date=key(current),dayIndex=(current.getDay()+6)%7;
+    if(dayIndex===slot.day&&schoolDayInfo(date).type==="working"){
+     const regime=getScheduleRegime(date);
+     if(regime&&regime.parity===slot.parity){
+      occurrences.push({date,assignmentId:assignment.id,start:period.start});
      }
-     current=plus(current,1);
     }
-    occurrences.sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
-    const trackRows=rowsByMode[mode].slice().sort((a,b)=>(a.order??999999)-(b.order??999999)||(a.period??99)-(b.period??99)||String(a.id).localeCompare(String(b.id)));
-    trackRows.forEach(row=>{
-     const ordinal=Number(row.order);
-     if(!Number.isFinite(ordinal)||ordinal<1)return;
-     const occurrence=occurrences[ordinal-1];
-     if(!occurrence)return;
+    current=plus(current,1);
+   }
+   const ordered=track.rows.slice().sort((a,b)=>
+    (a.order??999999)-(b.order??999999)||
+    (a.period??99)-(b.period??99)||
+    String(a.id).localeCompare(String(b.id))
+   );
+   const byOrder=new Map();
+   for(const row of ordered){
+    const order=Number(row.order);
+    if(!Number.isFinite(order)||order<1)continue;
+    if(!byOrder.has(order))byOrder.set(order,[]);
+    byOrder.get(order).push(row);
+   }
+   const orders=[...byOrder.keys()].sort((a,b)=>a-b);
+   orders.forEach((order,index)=>{
+    const occurrence=occurrences[index];
+    if(!occurrence)return;
+    for(const row of byOrder.get(order)){
      byLessonId[row.id]=occurrence;
      const occurrenceKey=occurrence.assignmentId+"|"+occurrence.date;
      (byOccurrence[occurrenceKey]||(byOccurrence[occurrenceKey]=[])).push(row.id);
-    });
-   }
+    }
+   });
   }
  }
  curriculumScheduleIndexCache={byLessonId,byOccurrence};
