@@ -895,7 +895,7 @@ function openScheduledOccurrence(assignmentId,date){
  const day=parse(date),detail=[c.lessonType||'Predavanje',c.group,c.groupName?'Grupa '+c.groupName:'',c.room?'Učionica '+c.room:''].filter(Boolean).join(' · ');
  const units=getCurriculumUnitsForOccurrence(assignmentId,date);
  const unitsHtml=units.length
-  ?'<div class="scheduled-curriculum-list"><b>Наставне јединице за овај час</b>'+units.map(u=>'<div class="scheduled-unit-row"><button class="scheduled-unit-open" type="button" onclick="closeModal();openLessonPage(\\''+u.id+'\\')">▤ '+esc(u.title)+'</button><button class="copy-unit-btn" type="button" data-title="'+esc(u.title)+'" aria-label="Kopiraj naziv nastavne jedinice" title="Kopiraj naziv" onclick="copyScheduledUnitTitle(this)">▢</button></div>').join('')+'</div>'
+  ?'<div class="scheduled-curriculum-list"><b>Наставне јединице за овај час</b>'+units.map(u=>'<div class="scheduled-unit-row"><button class="scheduled-unit-open" type="button" onclick="closeModal();openLessonPage(\''+u.id+'\')">▤ '+esc(u.title)+'</button><button class="copy-unit-btn" type="button" data-title="'+esc(u.title)+'" aria-label="Kopiraj naziv nastavne jedinice" title="Kopiraj naziv" onclick="copyScheduledUnitTitle(this)">▢</button></div>').join('')+'</div>'
   :'<div class="scheduled-curriculum-empty">За овај термин још није повезана наставна јединица.</div>';
  document.getElementById('overlay').innerHTML=
   '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">'+
