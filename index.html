@@ -183,6 +183,42 @@
 .unit-editor-saved-note.is-error{color:#aa625b;font-weight:650}
 .unit-editor-saved-note.is-error .save-dot{background:#bd7068}
 
+
+/* Class block teaching calendar and rescheduling */
+.school-calendar-tabs{display:flex;gap:7px;margin-bottom:18px;padding:4px;background:#f0f3f6;border-radius:10px;width:max-content;max-width:100%}
+.school-calendar-tabs button{border:0;border-radius:7px;padding:9px 13px;background:transparent;color:#768392;font:650 10px Manrope}
+.school-calendar-tabs button.active{background:#fff;color:#496b96;box-shadow:0 1px 4px #26384b12}
+.block-rule-banner{display:flex;gap:12px;align-items:flex-start;margin:0 0 17px;padding:14px 16px;border:1px solid #e9edf1;border-radius:11px;background:#fbfcfd}
+.block-rule-icon{width:31px;height:31px;display:grid;place-items:center;flex:0 0 31px;border-radius:9px;background:#f4efe6;color:#a58d61;font-size:19px}
+.block-rule-banner b{display:block;color:#4b5968;font-size:11px}
+.block-rule-banner p{margin:5px 0 0;color:#8793a0;font-size:10px;line-height:1.6}
+.block-calendar-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,.95fr);gap:16px;align-items:start}
+.block-calendar-month{padding:0 14px 14px}
+.block-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.block-calendar-day{min-width:0;min-height:92px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:7px;border:0;border-right:1px solid #eef1f4;border-bottom:1px solid #eef1f4;background:#fff;text-align:left;overflow:hidden}
+.block-calendar-day:nth-child(7n){border-right:0}
+.block-calendar-day:hover{background:#fafbfd}
+.block-calendar-day.outside{background:#fafbfc;opacity:.5}
+.block-calendar-day.has-block{background:#fbf8f1}
+.block-calendar-day.selected{box-shadow:inset 0 0 0 2px #b29b70;z-index:1}
+.block-day-number{display:grid;place-items:center;min-width:23px;height:23px;border-radius:50%;color:#596777;font-size:10px;font-weight:700}
+.block-day-number.today{color:#fff;background:#6886ad}
+.block-day-event,.block-calendar-chip{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 5px;border-radius:5px;background:#f2eadb;color:#8d7347;font-size:8px;font-weight:700}
+.block-calendar-chip{cursor:pointer}
+.block-day-chip{display:block;margin-top:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 4px;border-radius:4px;background:#f2eadb;color:#8d7347;font-size:7px;font-weight:700;cursor:pointer}
+.block-legend-dot{background:#b69a70!important}
+.block-selected-list{padding:0 14px 13px}
+.block-selected-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #eef1f4}
+.block-selected-item>div:first-child{min-width:0;display:flex;flex-direction:column;gap:5px}
+.block-selected-item b{color:#495767;font-size:11px}
+.block-selected-item span{color:#8c97a4;font-size:9px;line-height:1.4}
+.block-no-events{padding:18px 2px;color:#9aa4af;font-size:10px}
+.block-period-help{margin-top:12px;padding:10px 11px;border-radius:8px;background:#f8f9fb;color:#8994a0;font-size:9px;line-height:1.55}
+.block-table-sub{display:block;margin-top:4px;color:#9aa4af;font-size:9px}
+.unit-moved-info{margin:-4px 0 15px;padding:10px 12px;border-radius:8px;background:#f8f3e9;color:#92784d;font-size:10px}
+@media(max-width:1100px){.block-calendar-layout{grid-template-columns:1fr}}
+@media(max-width:720px){.school-calendar-tabs{width:100%}.school-calendar-tabs button{flex:1;padding:9px 7px;font-size:9px}.block-calendar-day{min-height:70px;padding:4px}.block-day-event{font-size:7px;padding:3px}.block-selected-item{align-items:flex-start;flex-direction:column}}
+
 </style>
 </head>
 <body>
@@ -694,15 +730,91 @@ function schoolMonthView(){
 function selectSchoolDay(k){schoolSelectedDate=k;activeDate=parse(k);render()}
 function moveSchoolMonth(n){activeDate=new Date(activeDate.getFullYear(),activeDate.getMonth()+n,1);schoolSelectedDate=key(activeDate);render()}
 function schoolDateRange(e){let a=parse(e.start),b=parse(e.end);return e.start===e.end?pretty(a)+' '+a.getFullYear()+'.':`${a.getDate()}–${b.getDate()}. ${months[b.getMonth()]} ${b.getFullYear()}.`;}
+function schoolCalendarTabs(){return '<div class="school-calendar-tabs"><button class="'+(schoolCalendarTab==='calendar'?'active':'')+'" onclick="setSchoolCalendarTab(\'calendar\')">▦ Kalendar škole</button><button class="'+(schoolCalendarTab==='blocks'?'active':'')+'" onclick="setSchoolCalendarTab(\'blocks\')">▧ Blok-nastava odeljenja</button></div>';}
+function setSchoolCalendarTab(tab){schoolCalendarTab=tab;if(tab==='blocks')renderBlockCalendar();else renderSchoolCalendar();}
 function renderSchoolCalendar(){
+ if(schoolCalendarTab==='blocks'){renderBlockCalendar();return;}
  const selected=parse(schoolSelectedDate),info=schoolDayInfo(selected),monthHeading=`${months[activeDate.getMonth()]} ${activeDate.getFullYear()}.`,statusColor=info.type==='working'?'#e9f2ec':info.type==='weekend'?'#e9edf1':info.type==='holiday'?'#f8e5d9':'#e0e9f4';
  const eventList=(schoolYear.label==='2026/27'?schoolCalendarEvents:[]).map(e=>`<button class="school-event-row" onclick="selectSchoolDay('${e.start}')"><span class="school-event-date">${schoolDateRange(e)}</span><span class="school-event-text"><b>${esc(e.title)}</b><span>${esc(e.detail)}</span></span></button>`).join('');
- document.getElementById('mainContent').innerHTML=`<div class="content"><div class="welcome"><div><div class="eyebrow">ŠKOLSKA GODINA ${schoolYear.label}</div><h1>Školski kalendar</h1><p>Radni i neradni dani, praznici i raspusti. Blok-nastava nije uključena.</p></div><div class="schedule-mini-actions"><button class="secondary" onclick="goNav('Režimi rasporeda')">Režimi rasporeda</button><button class="secondary" onclick="goNav('Dashboard')">← Dashboard</button></div></div>
+ document.getElementById('mainContent').innerHTML=`<div class="content">${schoolCalendarTabs()}<div class="welcome"><div><div class="eyebrow">ŠKOLSKA GODINA ${schoolYear.label}</div><h1>Školski kalendar</h1><p>Radni i neradni dani, praznici i raspusti. Blok-nastava nije uključena.</p></div><div class="schedule-mini-actions"><button class="secondary" onclick="goNav('Režimi rasporeda')">Režimi rasporeda</button><button class="secondary" onclick="goNav('Dashboard')">← Dashboard</button></div></div>
  <div class="school-year-banner"><div class="school-year-title"><div class="school-year-icon">▦</div><div><small>AKTIVNA ŠKOLSKA GODINA</small><strong>${schoolYear.label}</strong><span>${yearDateRange(schoolYear)}</span></div></div><div class="school-stats"><div class="school-stat"><b>${schoolYear.teachingDays??'—'}</b><span>Nastavnih dana</span></div><div class="school-stat"><b>${schoolYear.weekdayNonTeaching??'—'}</b><span>Neradna radna dana</span></div><div class="school-stat"><b>${schoolYear.weekendDays??'—'}</b><span>Vikend dana</span></div></div></div>
  <div class="school-calendar-layout"><section class="panel school-calendar-panel"><div class="panel-head"><div><div class="kicker">KALENDAR NASTAVE</div><h2>${monthHeading}</h2></div><div class="controls"><button class="today" onclick="activeDate=parse(schoolYear.start);schoolSelectedDate=schoolYear.start;render()">Danas</button><div class="arrows"><button class="icon-btn" onclick="moveSchoolMonth(-1)">‹</button><button class="icon-btn" onclick="moveSchoolMonth(1)">›</button></div></div></div>${schoolMonthView()}<div class="school-footer"><div class="school-legend"><span><i></i> Nastavni dan</span><span><i></i> Vikend</span><span><i></i> Praznik</span><span><i></i> Raspust</span></div></div></section>
  <aside class="school-side"><section class="panel"><div class="panel-head compact"><div><div class="kicker">IZABRANI DATUM</div><h2>Detalji dana</h2></div></div><div class="school-selected"><div class="kicker">${dateLong(selected).toLocaleUpperCase('sr-RS')}</div><h3>${pretty(selected)} ${selected.getFullYear()}.</h3><span class="school-detail-status" style="background:${statusColor};color:${info.type==='working'?'#527d67':info.type==='weekend'?'#66717e':info.type==='holiday'?'#9b6848':'#5d7899'}">${esc(info.label)}</span><p>${esc(info.detail)}</p>${getScheduleRegime(key(selected))?`<div class="regime-detail-chip ${getScheduleRegime(key(selected)).parity}">Važi: ${getScheduleRegime(key(selected)).parity==='parni'?'Parni':'Neparni'} raspored · ${esc(getScheduleRegime(key(selected)).name)}</div>`:''}</div></section>
  <section class="panel"><div class="panel-head compact"><div><div class="kicker">POSEBNI DATUMI</div><h2>Praznici i raspusti</h2></div></div><div class="school-events">${eventList}</div></section>
  <div class="school-source-note"><b>Izvor:</b> baza „📅 Школски календар” iz Notion-a, školska godina 2026/27. Uvezeni su nastavni dani, nenastavni dani, praznici i raspusti. Svi zapisi označeni kao „Блок” su izostavljeni.</div></aside></div></div>`;
+}
+
+
+function getBlockClassOptions(){
+ return [...new Set([...(classCatalog||[]),...scheduleClasses.map(c=>c.group)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'sr'));
+}
+function selectBlockDate(dateKey){
+ blockSelectedDate=dateKey;activeDate=parse(dateKey);renderBlockCalendar();
+}
+function moveBlockMonth(delta){
+ activeDate=new Date(activeDate.getFullYear(),activeDate.getMonth()+delta,1);renderBlockCalendar();
+}
+function blockMonthView(){
+ const first=new Date(activeDate.getFullYear(),activeDate.getMonth(),1),start=startWeek(first),days=Array.from({length:42},(_,i)=>plus(start,i));
+ const dayCells=days.map(d=>{
+  const dateKey=key(d),same=d.getMonth()===activeDate.getMonth(),items=blockPeriodsForDate(dateKey),selected=dateKey===blockSelectedDate,isToday=dateKey===key(new Date());
+  const events=items.slice(0,2).map(x=>'<span class="block-day-event">'+esc(x.className)+' · блок</span>').join('');
+  return '<button class="block-calendar-day '+(same?'':'outside')+' '+(items.length?'has-block':'')+' '+(selected?'selected':'')+'" onclick="selectBlockDate(\\''+dateKey+'\\')"><span class="block-day-number '+(isToday?'today':'')+'">'+d.getDate()+'</span>'+events+(items.length>2?'<span class="more">+'+(items.length-2)+'</span>':'')+'</button>';
+ }).join('');
+ return '<div class="block-calendar-month"><div class="school-calendar-weekdays">'+wd.map(x=>'<div>'+x+'</div>').join('')+'</div><div class="block-calendar-grid">'+dayCells+'</div></div>';
+}
+function openBlockPeriodModal(id){
+ const old=id?blockPeriods.find(x=>x.id===id):null,classes=getBlockClassOptions();
+ const options=classes.map(v=>'<option value="'+esc(v)+'" '+(old&&old.className===v?'selected':'')+'>'+esc(v)+'</option>').join('');
+ const start=old?old.start:(blockSelectedDate||key(activeDate)),end=old?old.end:start;
+ document.getElementById('overlay').innerHTML=
+ '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><form class="modal block-period-modal" onsubmit="saveBlockPeriod(event,\\''+(old?old.id:'')+'\\')">'+
+ '<div class="modal-top"><span class="kicker">'+(old?'IZMENA BLOK-PERIODA':'NOVA BLOK-NASTAVA')+'</span><button type="button" class="icon-btn" onclick="closeModal()">✕</button></div>'+
+ '<h2 style="margin-top:10px">'+(old?'Izmeni blok-nastavu':'Označi odeljenje na blok-nastavi')+'</h2>'+
+ '<p class="modal-sub">Unesi odeljenje i datum(e) kada učenici imaju blok-nastavu. Redovni časovi tog odeljenja se tih dana preskaču i prebacuju na sledeće odgovarajuće termine.</p>'+
+ '<label class="field">Odeljenje<select id="blockClass" required>'+options+'</select></label>'+
+ '<div class="formgrid"><label class="field">Od datuma<input id="blockStart" type="date" value="'+start+'" min="'+schoolYear.start+'" max="'+schoolYear.end+'" required></label><label class="field">Do datuma<input id="blockEnd" type="date" value="'+end+'" min="'+schoolYear.start+'" max="'+schoolYear.end+'" required></label></div>'+
+ '<label class="field">Grupa (opciono)<input id="blockGroup" value="'+esc(old?old.groupName||'':'')+'" placeholder="Prazno = celo odeljenje"></label>'+
+ '<label class="field">Naziv / razlog<input id="blockTitle" value="'+esc(old?old.title||'Blok-nastava':'Blok-nastava')+'" placeholder="Npr. Blok-praksa"></label>'+
+ '<label class="field">Napomena (opciono)<input id="blockNote" value="'+esc(old?old.note||'':'')+'" placeholder="Mesto održavanja ili dodatna informacija"></label>'+
+ '<div class="block-period-help">Ako blok traje više dana, svi tvoji redovni časovi tog odeljenja unutar izabranog perioda biće izuzeti iz rasporeda.</div>'+
+ '<div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">Otkaži</button><button type="submit" class="primary">Sačuvaj blok-nastavu</button></div></form></div>';
+}
+function saveBlockPeriod(event,id){
+ event.preventDefault();
+ const className=document.getElementById('blockClass').value,start=document.getElementById('blockStart').value,end=document.getElementById('blockEnd').value;
+ const groupName=document.getElementById('blockGroup').value.trim(),title=document.getElementById('blockTitle').value.trim()||'Blok-nastava',note=document.getElementById('blockNote').value.trim();
+ if(!className||!start||!end||end<start){alert('Proveri odeljenje i period blok-nastave.');return;}
+ if(start<schoolYear.start||end>schoolYear.end){alert('Period blok-nastave mora biti unutar aktivne školske godine.');return;}
+ const duplicate=blockPeriods.find(x=>x.id!==id&&x.className===className&&x.groupName===groupName&&x.start===start&&x.end===end);
+ if(duplicate){alert('Ovaj blok-period je već unet.');return;}
+ const record={id:id||'block-'+Date.now(),className,groupName,start,end,title,note};
+ if(id)blockPeriods=blockPeriods.map(x=>x.id===id?record:x);else blockPeriods.push(record);
+ blockPeriods.sort((a,b)=>a.start.localeCompare(b.start)||a.className.localeCompare(b.className,'sr'));
+ saveBlockPeriods();blockSelectedDate=start;activeDate=parse(start);closeModal();renderBlockCalendar();
+}
+function deleteBlockPeriod(id){
+ const item=blockPeriods.find(x=>x.id===id);if(!item)return;
+ if(!confirm('Obrisati blok-nastavu za odeljenje '+item.className+' ('+formatDateShort(item.start)+' – '+formatDateShort(item.end)+')? Redovni termini i nastavne jedinice će se ponovo izračunati.'))return;
+ blockPeriods=blockPeriods.filter(x=>x.id!==id);saveBlockPeriods();renderBlockCalendar();
+}
+function renderBlockCalendar(){
+ const selected=parse(blockSelectedDate),itemsForDate=blockPeriodsForDate(blockSelectedDate);
+ const allRows=blockPeriods.slice().sort((a,b)=>a.start.localeCompare(b.start)||a.className.localeCompare(b.className,'sr'));
+ const rows=allRows.map(x=>{
+  const period=esc(formatDateShort(x.start)+(x.end!==x.start?' – '+formatDateShort(x.end):''));
+  return '<tr><td><b>'+esc(x.className)+'</b>'+(x.groupName?'<small class="block-table-sub">'+esc(x.groupName)+'</small>':'')+'</td><td>'+period+'</td><td>'+esc(x.title||'Blok-nastava')+'</td><td>'+esc(x.note||'—')+'</td><td><div class="schedule-row-actions"><button onclick="selectBlockDate(\\''+x.start+'\\')">Datum</button><button onclick="openBlockPeriodModal(\\''+x.id+'\\')">Izmeni</button><button onclick="deleteBlockPeriod(\\''+x.id+'\\')">Obriši</button></div></td></tr>';
+ }).join('');
+ const selectedBlocks=itemsForDate.map(x=>'<div class="block-selected-item"><div><b>'+esc(x.className)+(x.groupName?' · '+esc(x.groupName):'')+'</b><span>'+esc(x.title||'Blok-nastava')+(x.note?' · '+esc(x.note):'')+'</span></div><div class="schedule-row-actions"><button onclick="openBlockPeriodModal(\\''+x.id+'\\')">Izmeni</button><button onclick="deleteBlockPeriod(\\''+x.id+'\\')">Obriši</button></div></div>').join('');
+ document.getElementById('mainContent').innerHTML=
+ '<div class="content">'+schoolCalendarTabs()+
+ '<div class="welcome"><div><div class="eyebrow">IZUZECI OD REDOVNOG RASPOREDA · '+esc(schoolYear.label)+'</div><h1>Blok-nastava odeljenja</h1><p>Unesi kada je neko odeljenje na blok-nastavi. Planer će izostaviti tvoje časove koji se preklapaju i pomeriti nastavne jedinice na sledeći odgovarajući termin istog rasporeda.</p></div><button class="primary" onclick="openBlockPeriodModal()">＋ Dodaj blok-nastavu</button></div>'+
+ '<div class="block-rule-banner"><span class="block-rule-icon">⇢</span><div><b>Pravilo pomeranja</b><p>Čas se prebacuje na prvi naredni termin istog predmeta, odeljenja i odgovarajućeg parnog/neparnog rasporeda. Ako sledeće nedelje važi drugi režim, čas čeka sledeći slobodan termin u svom režimu.</p></div></div>'+
+ '<div class="block-calendar-layout"><section class="panel"><div class="panel-head"><div><div class="kicker">KALENDAR BLOK-NASTAVE</div><h2>'+months[activeDate.getMonth()]+' '+activeDate.getFullYear()+'.</h2></div><div class="controls"><div class="arrows"><button class="icon-btn" onclick="moveBlockMonth(-1)">‹</button><button class="icon-btn" onclick="moveBlockMonth(1)">›</button></div></div></div>'+blockMonthView()+
+ '<div class="school-footer"><div class="school-legend"><span><i class="block-legend-dot"></i> Odeljenje na blok-nastavi</span><span><i></i> Ostali dani</span></div></div></section>'+
+ '<aside class="school-side"><section class="panel"><div class="panel-head compact"><div><div class="kicker">IZABRANI DATUM</div><h2>'+pretty(selected)+' '+selected.getFullYear()+'.</h2></div><button class="primary" onclick="openBlockPeriodModal()">＋ Dodaj</button></div><div class="block-selected-list">'+(selectedBlocks||'<div class="block-no-events">Nema unetih blokova za ovaj datum.</div>')+'</div></section>'+
+ '<section class="panel"><div class="panel-head compact"><div><div class="kicker">UNETI BLOK-PERIODI</div><h2>'+allRows.length+' zapisa</h2></div></div><div class="schedule-table-wrap"><table class="schedule-table"><thead><tr><th>Odeljenje</th><th>Period</th><th>Naziv</th><th>Napomena</th><th>Akcije</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="schedule-empty">Još nema unetih blok-perioda.</td></tr>')+'</tbody></table></div></section></aside></div>'+
+ '<div class="block-data-note">Blok-periodi se čuvaju u ovoj školskoj godini i ulaze u JSON rezervnu kopiju. Brisanjem bloka ponovo se izračunavaju redovni datumi nastavnih jedinica.</div></div>';
 }
 
 
