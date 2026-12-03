@@ -759,7 +759,7 @@ function blockMonthView(){
  const dayCells=days.map(d=>{
   const dateKey=key(d),same=d.getMonth()===activeDate.getMonth(),items=blockPeriodsForDate(dateKey),selected=dateKey===blockSelectedDate,isToday=dateKey===key(new Date());
   const events=items.slice(0,2).map(x=>'<span class="block-day-event">'+esc(x.className)+' · блок</span>').join('');
-  return '<button class="block-calendar-day '+(same?'':'outside')+' '+(items.length?'has-block':'')+' '+(selected?'selected':'')+'" onclick="selectBlockDate(\\''+dateKey+'\\')"><span class="block-day-number '+(isToday?'today':'')+'">'+d.getDate()+'</span>'+events+(items.length>2?'<span class="more">+'+(items.length-2)+'</span>':'')+'</button>';
+  return '<button class="block-calendar-day '+(same?'':'outside')+' '+(items.length?'has-block':'')+' '+(selected?'selected':'')+'" onclick="selectBlockDate(\''+dateKey+'\')"><span class="block-day-number '+(isToday?'today':'')+'">'+d.getDate()+'</span>'+events+(items.length>2?'<span class="more">+'+(items.length-2)+'</span>':'')+'</button>';
  }).join('');
  return '<div class="block-calendar-month"><div class="school-calendar-weekdays">'+wd.map(x=>'<div>'+x+'</div>').join('')+'</div><div class="block-calendar-grid">'+dayCells+'</div></div>';
 }
@@ -768,7 +768,7 @@ function openBlockPeriodModal(id){
  const options=classes.map(v=>'<option value="'+esc(v)+'" '+(old&&old.className===v?'selected':'')+'>'+esc(v)+'</option>').join('');
  const start=old?old.start:(blockSelectedDate||key(activeDate)),end=old?old.end:start;
  document.getElementById('overlay').innerHTML=
- '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><form class="modal block-period-modal" onsubmit="saveBlockPeriod(event,\\''+(old?old.id:'')+'\\')">'+
+ '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><form class="modal block-period-modal" onsubmit="saveBlockPeriod(event,\''+(old?old.id:'')+'\')">'+
  '<div class="modal-top"><span class="kicker">'+(old?'IZMENA BLOK-PERIODA':'NOVA BLOK-NASTAVA')+'</span><button type="button" class="icon-btn" onclick="closeModal()">✕</button></div>'+
  '<h2 style="margin-top:10px">'+(old?'Izmeni blok-nastavu':'Označi odeljenje na blok-nastavi')+'</h2>'+
  '<p class="modal-sub">Unesi odeljenje i datum(e) kada učenici imaju blok-nastavu. Redovni časovi tog odeljenja se tih dana preskaču i prebacuju na sledeće odgovarajuće termine.</p>'+
@@ -803,9 +803,9 @@ function renderBlockCalendar(){
  const allRows=blockPeriods.slice().sort((a,b)=>a.start.localeCompare(b.start)||a.className.localeCompare(b.className,'sr'));
  const rows=allRows.map(x=>{
   const period=esc(formatDateShort(x.start)+(x.end!==x.start?' – '+formatDateShort(x.end):''));
-  return '<tr><td><b>'+esc(x.className)+'</b>'+(x.groupName?'<small class="block-table-sub">'+esc(x.groupName)+'</small>':'')+'</td><td>'+period+'</td><td>'+esc(x.title||'Blok-nastava')+'</td><td>'+esc(x.note||'—')+'</td><td><div class="schedule-row-actions"><button onclick="selectBlockDate(\\''+x.start+'\\')">Datum</button><button onclick="openBlockPeriodModal(\\''+x.id+'\\')">Izmeni</button><button onclick="deleteBlockPeriod(\\''+x.id+'\\')">Obriši</button></div></td></tr>';
+  return '<tr><td><b>'+esc(x.className)+'</b>'+(x.groupName?'<small class="block-table-sub">'+esc(x.groupName)+'</small>':'')+'</td><td>'+period+'</td><td>'+esc(x.title||'Blok-nastava')+'</td><td>'+esc(x.note||'—')+'</td><td><div class="schedule-row-actions"><button onclick="selectBlockDate(\''+x.start+'\')">Datum</button><button onclick="openBlockPeriodModal(\''+x.id+'\')">Izmeni</button><button onclick="deleteBlockPeriod(\''+x.id+'\')">Obriši</button></div></td></tr>';
  }).join('');
- const selectedBlocks=itemsForDate.map(x=>'<div class="block-selected-item"><div><b>'+esc(x.className)+(x.groupName?' · '+esc(x.groupName):'')+'</b><span>'+esc(x.title||'Blok-nastava')+(x.note?' · '+esc(x.note):'')+'</span></div><div class="schedule-row-actions"><button onclick="openBlockPeriodModal(\\''+x.id+'\\')">Izmeni</button><button onclick="deleteBlockPeriod(\\''+x.id+'\\')">Obriši</button></div></div>').join('');
+ const selectedBlocks=itemsForDate.map(x=>'<div class="block-selected-item"><div><b>'+esc(x.className)+(x.groupName?' · '+esc(x.groupName):'')+'</b><span>'+esc(x.title||'Blok-nastava')+(x.note?' · '+esc(x.note):'')+'</span></div><div class="schedule-row-actions"><button onclick="openBlockPeriodModal(\''+x.id+'\')">Izmeni</button><button onclick="deleteBlockPeriod(\''+x.id+'\')">Obriši</button></div></div>').join('');
  document.getElementById('mainContent').innerHTML=
  '<div class="content">'+schoolCalendarTabs()+
  '<div class="welcome"><div><div class="eyebrow">IZUZECI OD REDOVNOG RASPOREDA · '+esc(schoolYear.label)+'</div><h1>Blok-nastava odeljenja</h1><p>Unesi kada je neko odeljenje na blok-nastavi. Planer će izostaviti tvoje časove koji se preklapaju i pomeriti nastavne jedinice na sledeći odgovarajući termin istog rasporeda.</p></div><button class="primary" onclick="openBlockPeriodModal()">＋ Dodaj blok-nastavu</button></div>'+
