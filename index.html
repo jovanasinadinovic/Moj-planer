@@ -389,7 +389,7 @@ function getCurriculumScheduleIndex(){
   for(const group of groups){
    const groupRows=rows.filter(row=>curriculumGroupKey(row.group)===group);
    let cards=allCards.filter(card=>curriculumGroupKey(card.groupName)===group);
-   if(!cards.length&&allCards.length===1)cards=allCards;
+   if(!cards.length&&allCards.length===1&&!String(allCards[0].groupName||'').trim())cards=allCards;
    if(!cards.length)continue;
    const modes=[...new Set(cards.map(getCurriculumCardType))];
    const tracks=[];
