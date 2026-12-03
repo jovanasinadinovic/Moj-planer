@@ -219,6 +219,8 @@
 @media(max-width:1100px){.block-calendar-layout{grid-template-columns:1fr}}
 @media(max-width:720px){.school-calendar-tabs{width:100%}.school-calendar-tabs button{flex:1;padding:9px 7px;font-size:9px}.block-calendar-day{min-height:70px;padding:4px}.block-day-event{font-size:7px;padding:3px}.block-selected-item{align-items:flex-start;flex-direction:column}}
 
+
+.unit-moved-table-note{display:block;margin-top:4px;color:#9a8052;font-size:8px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -488,10 +490,11 @@ function getCurriculumScheduleIndex(){
      }
      current=plus(current,1);
     }
-    occurrences.sort((a,b)=>
+    const sortOccurrences=(a,b)=>
      (a.date+a.start).localeCompare(b.date+b.start)||
-     String(a.periodId).localeCompare(String(b.periodId))
-    );
+     String(a.periodId).localeCompare(String(b.periodId));
+    originalOccurrences.sort(sortOccurrences);
+    occurrences.sort(sortOccurrences);
     for(const row of track.rows){
      const ordinal=Number(row.order);
      if(!Number.isInteger(ordinal)||ordinal<1)continue;
@@ -610,7 +613,7 @@ function renderLessonPage(){
  <label class="unit-editor-field unit-editor-wide"><span>Напомена и припрема за час</span><textarea id="unitEditNotes" rows="5" placeholder="Dodaj beleške, pripremu, zadatke ili materijale...">${esc(x.notes||'')}</textarea></label>
  </div>
  <div class="unit-editor-actions"><button class="primary" onclick="saveLessonPage()">Сачувај измене</button><button class="secondary" onclick="closeLessonPage()">Назад на списак</button><button class="unit-reset-button" onclick="resetLessonPage()">Врати оригинал</button></div>
- <div class="unit-editor-saved-note"><span class="save-dot"></span> Измене се чувају у овом прегледачу и у JSON резервној копији.</div>
+ ${x.scheduleMoved?`<div class="unit-moved-info">Термин је померен због блок-наставе од ${x.movedFrom?formatDateShort(x.movedFrom):'ранијег датума'}.</div>`:''}<div class="unit-editor-saved-note"><span class="save-dot"></span> Измене се чувају у овом прегледачу и у JSON резервној копији.</div>
  </section>
  <div class="notion-source-note">Ово је засебна страница наставне јединице у Moj planer-у. Промена података овде не мења оригиналну Notion базу.</div>
  </div>`;
@@ -666,7 +669,7 @@ function renderSubjectUnitTable(){
    const currentStatus=x.status||'';
    const statusOptions=['Планирано','Одржано','Померање','Отказано',''];
    const statusSelect=statusOptions.map(v=>`<option value="${esc(v)}" ${v===currentStatus?'selected':''}>${v||'Без статуса'}</option>`).join('');
-   return `<tr class="unit-row-clickable" tabindex="0" role="button" aria-label="Otvori nastavnu jedinicu: ${esc(x.title)}" onclick="openLessonPage('${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLessonPage('${x.id}')}"><td class="unit-number">${n}</td><td class="unit-date">${date}</td><td class="unit-title-cell"><button class="unit-row-title" onclick="event.stopPropagation();openLessonPage('${x.id}')"><span class="unit-page-glyph">▤</span><b>${esc(x.title)}</b></button>${x.module?`<small>${esc(x.module)}</small>`:''}</td><td>${x.type?esc(x.type):'—'}</td><td>${x.group?esc(x.group):'—'}</td><td><select class="unit-status-select ${g.css}" aria-label="Промени статус наставне јединице" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="changeUnitStatus('${x.id}',this.value)">${statusSelect}</select></td></tr>`;
+   return `<tr class="unit-row-clickable" tabindex="0" role="button" aria-label="Otvori nastavnu jedinicu: ${esc(x.title)}" onclick="openLessonPage('${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLessonPage('${x.id}')}"><td class="unit-number">${n}</td><td class="unit-date">${date}</td><td class="unit-title-cell"><button class="unit-row-title" onclick="event.stopPropagation();openLessonPage('${x.id}')"><span class="unit-page-glyph">▤</span><b>${esc(x.title)}</b></button>${x.module?`<small>${esc(x.module)}</small>`:''}${x.scheduleMoved?`<small class="unit-moved-table-note">Померање са ${esc(formatDateShort(x.movedFrom))} због блок-наставе</small>`:''}</td><td>${x.type?esc(x.type):'—'}</td><td>${x.group?esc(x.group):'—'}</td><td><select class="unit-status-select ${g.css}" aria-label="Промени статус наставне јединице" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="changeUnitStatus('${x.id}',this.value)">${statusSelect}</select></td></tr>`;
   }).join('');
   return `<section class="unit-status-section"><button class="unit-section-heading ${g.css}" aria-expanded="${open}" onclick="toggleUnitSectionOpen('${selectedSubjectId}','${g.key}')"><span class="unit-section-chevron ${open?'open':''}">›</span><span class="unit-section-label">${g.label}</span><span class="unit-section-count">${rows.length}</span><span class="unit-section-hint">${open?'Сакриј':'Прикажи'}</span></button>${open?`<div class="unit-table-meta">Укупно ${rows.length} јединица</div><div class="unit-table-scroll"><table class="unit-table"><thead><tr><th>Бр.</th><th>Датум</th><th>Наставна јединица</th><th>Тип часа</th><th>Група</th><th>Статус</th></tr></thead><tbody>${rowHtml}</tbody></table></div>`:''}</section>`;
  };
@@ -736,7 +739,7 @@ function renderSchoolCalendar(){
  if(schoolCalendarTab==='blocks'){renderBlockCalendar();return;}
  const selected=parse(schoolSelectedDate),info=schoolDayInfo(selected),monthHeading=`${months[activeDate.getMonth()]} ${activeDate.getFullYear()}.`,statusColor=info.type==='working'?'#e9f2ec':info.type==='weekend'?'#e9edf1':info.type==='holiday'?'#f8e5d9':'#e0e9f4';
  const eventList=(schoolYear.label==='2026/27'?schoolCalendarEvents:[]).map(e=>`<button class="school-event-row" onclick="selectSchoolDay('${e.start}')"><span class="school-event-date">${schoolDateRange(e)}</span><span class="school-event-text"><b>${esc(e.title)}</b><span>${esc(e.detail)}</span></span></button>`).join('');
- document.getElementById('mainContent').innerHTML=`<div class="content">${schoolCalendarTabs()}<div class="welcome"><div><div class="eyebrow">ŠKOLSKA GODINA ${schoolYear.label}</div><h1>Školski kalendar</h1><p>Radni i neradni dani, praznici i raspusti. Blok-nastava nije uključena.</p></div><div class="schedule-mini-actions"><button class="secondary" onclick="goNav('Režimi rasporeda')">Režimi rasporeda</button><button class="secondary" onclick="goNav('Dashboard')">← Dashboard</button></div></div>
+ document.getElementById('mainContent').innerHTML=`<div class="content">${schoolCalendarTabs()}<div class="welcome"><div><div class="eyebrow">ŠKOLSKA GODINA ${schoolYear.label}</div><h1>Školski kalendar</h1><p>Radni i neradni dani, praznici, raspusti i blok-nastava odeljenja.</p></div><div class="schedule-mini-actions"><button class="secondary" onclick="goNav('Režimi rasporeda')">Režimi rasporeda</button><button class="secondary" onclick="goNav('Dashboard')">← Dashboard</button></div></div>
  <div class="school-year-banner"><div class="school-year-title"><div class="school-year-icon">▦</div><div><small>AKTIVNA ŠKOLSKA GODINA</small><strong>${schoolYear.label}</strong><span>${yearDateRange(schoolYear)}</span></div></div><div class="school-stats"><div class="school-stat"><b>${schoolYear.teachingDays??'—'}</b><span>Nastavnih dana</span></div><div class="school-stat"><b>${schoolYear.weekdayNonTeaching??'—'}</b><span>Neradna radna dana</span></div><div class="school-stat"><b>${schoolYear.weekendDays??'—'}</b><span>Vikend dana</span></div></div></div>
  <div class="school-calendar-layout"><section class="panel school-calendar-panel"><div class="panel-head"><div><div class="kicker">KALENDAR NASTAVE</div><h2>${monthHeading}</h2></div><div class="controls"><button class="today" onclick="activeDate=parse(schoolYear.start);schoolSelectedDate=schoolYear.start;render()">Danas</button><div class="arrows"><button class="icon-btn" onclick="moveSchoolMonth(-1)">‹</button><button class="icon-btn" onclick="moveSchoolMonth(1)">›</button></div></div></div>${schoolMonthView()}<div class="school-footer"><div class="school-legend"><span><i></i> Nastavni dan</span><span><i></i> Vikend</span><span><i></i> Praznik</span><span><i></i> Raspust</span></div></div></section>
  <aside class="school-side"><section class="panel"><div class="panel-head compact"><div><div class="kicker">IZABRANI DATUM</div><h2>Detalji dana</h2></div></div><div class="school-selected"><div class="kicker">${dateLong(selected).toLocaleUpperCase('sr-RS')}</div><h3>${pretty(selected)} ${selected.getFullYear()}.</h3><span class="school-detail-status" style="background:${statusColor};color:${info.type==='working'?'#527d67':info.type==='weekend'?'#66717e':info.type==='holiday'?'#9b6848':'#5d7899'}">${esc(info.label)}</span><p>${esc(info.detail)}</p>${getScheduleRegime(key(selected))?`<div class="regime-detail-chip ${getScheduleRegime(key(selected)).parity}">Važi: ${getScheduleRegime(key(selected)).parity==='parni'?'Parni':'Neparni'} raspored · ${esc(getScheduleRegime(key(selected)).name)}</div>`:''}</div></section>
@@ -777,7 +780,7 @@ function openBlockPeriodModal(id){
  '<label class="field">Grupa (opciono)<input id="blockGroup" value="'+esc(old?old.groupName||'':'')+'" placeholder="Prazno = celo odeljenje"></label>'+
  '<label class="field">Naziv / razlog<input id="blockTitle" value="'+esc(old?old.title||'Blok-nastava':'Blok-nastava')+'" placeholder="Npr. Blok-praksa"></label>'+
  '<label class="field">Napomena (opciono)<input id="blockNote" value="'+esc(old?old.note||'':'')+'" placeholder="Mesto održavanja ili dodatna informacija"></label>'+
- '<div class="block-period-help">Ako blok traje više dana, svi tvoji redovni časovi tog odeljenja unutar izabranog perioda biće izuzeti iz rasporeda.</div>'+
+ '<div class="block-period-help">Ako blok traje više dana, svi tvoji redovni časovi tog odeljenja unutar izabranog perioda biće izuzeti. Nastavna jedinica prelazi na prvi sledeći aktivni termin tog predmeta i odeljenja, čak i ako se promeni parni/neparni raspored.</div>'+
  '<div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">Otkaži</button><button type="submit" class="primary">Sačuvaj blok-nastavu</button></div></form></div>';
 }
 function saveBlockPeriod(event,id){
@@ -809,7 +812,7 @@ function renderBlockCalendar(){
  document.getElementById('mainContent').innerHTML=
  '<div class="content">'+schoolCalendarTabs()+
  '<div class="welcome"><div><div class="eyebrow">IZUZECI OD REDOVNOG RASPOREDA · '+esc(schoolYear.label)+'</div><h1>Blok-nastava odeljenja</h1><p>Unesi kada je neko odeljenje na blok-nastavi. Planer će izostaviti tvoje časove koji se preklapaju i pomeriti nastavne jedinice na sledeći odgovarajući termin istog rasporeda.</p></div><button class="primary" onclick="openBlockPeriodModal()">＋ Dodaj blok-nastavu</button></div>'+
- '<div class="block-rule-banner"><span class="block-rule-icon">⇢</span><div><b>Pravilo pomeranja</b><p>Čas se prebacuje na prvi naredni termin istog predmeta, odeljenja i odgovarajućeg parnog/neparnog rasporeda. Ako sledeće nedelje važi drugi režim, čas čeka sledeći slobodan termin u svom režimu.</p></div></div>'+
+ '<div class="block-rule-banner"><span class="block-rule-icon">⇢</span><div><b>Pravilo pomeranja</b><p>Čas se prebacuje na prvi naredni stvarni termin tog predmeta i odeljenja prema rasporedu koji tada važi. Ako se u međuvremenu promeni parni/neparni režim, koristi se sledeći termin iz novog režima.</p></div></div>'+
  '<div class="block-calendar-layout"><section class="panel"><div class="panel-head"><div><div class="kicker">KALENDAR BLOK-NASTAVE</div><h2>'+months[activeDate.getMonth()]+' '+activeDate.getFullYear()+'.</h2></div><div class="controls"><div class="arrows"><button class="icon-btn" onclick="moveBlockMonth(-1)">‹</button><button class="icon-btn" onclick="moveBlockMonth(1)">›</button></div></div></div>'+blockMonthView()+
  '<div class="school-footer"><div class="school-legend"><span><i class="block-legend-dot"></i> Odeljenje na blok-nastavi</span><span><i></i> Ostali dani</span></div></div></section>'+
  '<aside class="school-side"><section class="panel"><div class="panel-head compact"><div><div class="kicker">IZABRANI DATUM</div><h2>'+pretty(selected)+' '+selected.getFullYear()+'.</h2></div><button class="primary" onclick="openBlockPeriodModal()">＋ Dodaj</button></div><div class="block-selected-list">'+(selectedBlocks||'<div class="block-no-events">Nema unetih blokova za ovaj datum.</div>')+'</div></section>'+
@@ -899,9 +902,11 @@ function createSchoolYear(e,sourceLabel){
  weeklyAssignments=copy?(weeklyAssignmentsStore[sourceLabel]||[]).map((a,i)=>({...a,id:`assignment-${Date.now()}-${i}`,classId:copiedClassIds.get(a.classId)||a.classId})):[];
  scheduleClassesStore[label]=scheduleClasses;weeklyAssignmentsStore[label]=weeklyAssignments;
  scheduleRegimes=copy?shiftRegimesForNewYear(sourceLabel,start,end):[];scheduleRegimesStore[label]=scheduleRegimes;
+ // Block periods are specific to dates and are deliberately not copied into a new school year.
+ blockPeriods=[];blockPeriodsStore[label]=[];
  if(!copy){classCatalog=[];}
  // All previously entered lesson instances stay attached to their original dates/year; the new timetable starts as a separate weekly template.
- saveSchoolYears();saveTimetable();saveScheduleBuilder();saveScheduleRegimes();closeModal();activeDate=parse(start);schoolSelectedDate=start;activeNav='Raspored';document.getElementById('crumb').textContent='Raspored';navRender();render();
+ saveSchoolYears();saveTimetable();saveScheduleBuilder();saveScheduleRegimes();saveBlockPeriods();closeModal();activeDate=parse(start);schoolSelectedDate=start;activeNav='Raspored';document.getElementById('crumb').textContent='Raspored';navRender();render();
 }
 const timetablePeriods=[
  {id:'A1',start:'07:30',duration:45},{id:'A2',start:'08:20',duration:45},{id:'A3',start:'09:20',duration:45},{id:'A4',start:'10:10',duration:45},{id:'A5',start:'11:05',duration:45},{id:'A6',start:'11:55',duration:45},{id:'A7',start:'12:45',duration:45},
