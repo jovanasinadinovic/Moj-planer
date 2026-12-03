@@ -379,7 +379,7 @@ function getCurriculumScheduleIndex(){
  for(const [slotId,slotRows] of Object.entries(rowsBySlot)){
   const slot=notionScheduleSlots2026_27[slotId];
   const assignments=weeklyAssignments.filter(a=>{
-   if(a.parity!==slot.parity||a.day!==slot.day||a.periodId!==slot.periodId)return false;
+   if(a.parity!==slot.parity||a.day!==slot.day||Number(String(a.periodId||'').slice(1))!==Number(String(slot.periodId||'').slice(1)))return false;
    const card=getClassCard(a.classId);
    if(!card)return false;
    return curriculumClassKey(card.group)===curriculumClassKey(slot.className)&&
