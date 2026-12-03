@@ -205,7 +205,7 @@
 const PLANER_STORAGE_KEYS=[
  'moj-planer-school-years','moj-planer-active-year','moj-planer-schedule-regimes',
  'moj-planer-timetables','moj-planer-classes','moj-planer-class-cards',
- 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-unit-overrides','moj-planer-unit-sections'
+ 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-block-periods'
 ];
 const EMBEDDED_PLANER_DATA=window.__MOJ_PLANER_EMBEDDED__||null;
 if(EMBEDDED_PLANER_DATA&&EMBEDDED_PLANER_DATA.storage&&EMBEDDED_PLANER_DATA.exportId){
@@ -266,6 +266,29 @@ let scheduleClassesStore={};try{scheduleClassesStore=JSON.parse(localStorage.get
 let weeklyAssignmentsStore={};try{weeklyAssignmentsStore=JSON.parse(localStorage.getItem('moj-planer-weekly-assignments')||'{}')||{}}catch{weeklyAssignmentsStore={}}
 let scheduleClasses=scheduleClassesStore[schoolYear.label]||[];
 let weeklyAssignments=weeklyAssignmentsStore[schoolYear.label]||[];
+let blockPeriodsStore={};try{blockPeriodsStore=JSON.parse(localStorage.getItem('moj-planer-block-periods')||'{}')||{}}catch{blockPeriodsStore={}}
+let blockPeriods=blockPeriodsStore[schoolYear.label]||[];
+function saveBlockPeriods(){
+ blockPeriodsStore[schoolYear.label]=blockPeriods;
+ localStorage.setItem('moj-planer-block-periods',JSON.stringify(blockPeriodsStore));
+ curriculumScheduleIndexCache=null;
+}
+function blockPeriodsForDate(dateKey){
+ return blockPeriods.filter(x=>dateKey>=x.start&&dateKey<=x.end);
+}
+function isClassOnBlockDate(dateKey,className,groupName){
+ const cls=curriculumClassKey(className),grp=curriculumGroupKey(groupName);
+ return blockPeriods.some(x=>
+  dateKey>=x.start&&dateKey<=x.end&&
+  curriculumClassKey(x.className)===cls&&
+  (!x.groupName||curriculumGroupKey(x.groupName)===grp)
+ );
+}
+function openBlockDate(dateKey){
+ schoolCalendarTab='blocks';blockSelectedDate=dateKey;activeDate=parse(dateKey);
+ activeNav='Školski kalendar';document.getElementById('crumb').textContent=activeNav;
+ navRender();renderBlockCalendar();toggleMenu(false);
+}
 let activeDrag=null;
 let classCatalog=['II-7','I-3','I-2'];
 try{classCatalog=JSON.parse(localStorage.getItem('moj-planer-classes')||'null')||classCatalog}catch{}
@@ -285,6 +308,7 @@ const schoolHolidayDays=[
  {date:'2027-05-04',title:'Празник',detail:'Дневни запис у Notion календару означава овај датум као празник.'}
 ];
 let schoolSelectedDate='2026-12-03';
+let schoolCalendarTab='calendar',blockSelectedDate='2026-12-03';
 function schoolDayInfo(d){
  const k=typeof d==='string'?d:key(d);
  if(k<schoolYear.start||k>schoolYear.end)return {type:'outside',label:'Ван школске године',short:'',detail:'Датум је ван школске 2026/27. године.'};
@@ -408,7 +432,7 @@ function getCurriculumScheduleIndex(){
    for(const track of tracks){
     const cardIds=new Set(track.cards.map(card=>card.id));
     const assignments=weeklyAssignments.filter(a=>cardIds.has(a.classId));
-    const occurrences=[];
+    const occurrences=[],originalOccurrences=[];
     let current=parse(schoolYear.start),last=parse(schoolYear.end);
     while(current<=last){
      const date=key(current),dayIndex=(current.getDay()+6)%7;
@@ -419,12 +443,10 @@ function getCurriculumScheduleIndex(){
         if(assignment.parity!==regime.parity||assignment.day!==dayIndex)continue;
         const period=timetablePeriods.find(p=>p.id===assignment.periodId);
         if(!period)continue;
-        occurrences.push({
-         date,
-         assignmentId:assignment.id,
-         start:period.start,
-         periodId:assignment.periodId
-        });
+        const occurrence={date,assignmentId:assignment.id,start:period.start,periodId:assignment.periodId};
+        originalOccurrences.push(occurrence);
+        const card=getClassCard(assignment.classId);
+        if(!isClassOnBlockDate(date,card?.group,card?.groupName))occurrences.push(occurrence);
        }
       }
      }
@@ -439,7 +461,8 @@ function getCurriculumScheduleIndex(){
      if(!Number.isInteger(ordinal)||ordinal<1)continue;
      const occurrence=occurrences[ordinal-1];
      if(!occurrence)continue;
-     byLessonId[row.id]=occurrence;
+     const original=originalOccurrences[ordinal-1];
+     byLessonId[row.id]={...occurrence,moved:!!original&&original.date!==occurrence.date,movedFrom:original?.date||''};
      const occurrenceKey=occurrence.assignmentId+"|"+occurrence.date;
      (byOccurrence[occurrenceKey]||(byOccurrence[occurrenceKey]=[])).push(row.id);
     }
@@ -458,18 +481,18 @@ function getCurriculumDateForLesson(id){
 }
 function subjectUnits(subject){
  return (notionLessonRows2026_27[subject]||[]).map(row=>{
-  const data=mergedUnit(row),override=unitOverrides[row.id]||{};
-  const date=override.dateManuallySet===true?override.date:getCurriculumDateForLesson(row.id);
-  return {...data,date};
+  const data=mergedUnit(row),override=unitOverrides[row.id]||{},mapping=getCurriculumScheduleIndex().byLessonId[row.id];
+  const date=override.dateManuallySet===true?override.date:(mapping?.date||'');
+  return {...data,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
 }
 function findUnit(id){
  for(const [subject,rows] of Object.entries(notionLessonRows2026_27)){
   const row=rows.find(x=>x.id===id);
   if(row){
-   const override=unitOverrides[id]||{},data=mergedUnit(row);
-   const date=override.dateManuallySet===true?override.date:getCurriculumDateForLesson(id);
-   return {subject,row:{...data,date}};
+   const override=unitOverrides[id]||{},data=mergedUnit(row),mapping=getCurriculumScheduleIndex().byLessonId[id];
+   const date=override.dateManuallySet===true?override.date:(mapping?.date||'');
+   return {subject,row:{...data,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''}};
   }
  }
  return null;
@@ -628,7 +651,7 @@ function timetableOccurrencesForDay(d){
  const regime=getScheduleRegime(dateKey);if(!regime)return [];
  const weekday=(day.getDay()+6)%7;
  return weeklyAssignments.filter(a=>a.parity===regime.parity&&a.day===weekday).map(a=>{
-  const c=getClassCard(a.classId),p=timetablePeriods.find(x=>x.id===a.periodId);if(!c||!p)return null;
+  const c=getClassCard(a.classId),p=timetablePeriods.find(x=>x.id===a.periodId);if(!c||!p||isClassOnBlockDate(dateKey,c.group,c.groupName))return null;
   const curriculumUnits=getCurriculumUnitsForOccurrence(a.id,dateKey);
   const curriculumTitle=curriculumUnits.map(u=>u.title).filter(Boolean).join(' · ');
   return {
@@ -658,11 +681,11 @@ function eventHTML(x){
  return '<span class="event '+(x.status==='Realizovan'?'done':'')+'" style="--c:'+pair[0]+';--t:'+pair[1]+'" onclick="event.stopPropagation();openLesson(\''+x.id+'\')"><i></i>'+x.start+' '+esc(x.subject)+'</span>';
 }
 
-function monthView(){let first=new Date(activeDate.getFullYear(),activeDate.getMonth(),1),start=startWeek(first),days=Array.from({length:42},(_,i)=>plus(start,i));return `<div class="month"><div class="weekdays">${wd.map(x=>`<div>${x}</div>`).join('')}</div><div class="month-grid">${days.map(d=>{let same=d.getMonth()===activeDate.getMonth(),isToday=key(d)==='2026-12-03',ev=calendarDayLessons(d),checks=assessments.filter(a=>a.date===key(d)),info=schoolDayInfo(d),special=info.type==='holiday'||info.type==='break',cellType=info.type==='weekend'?'weekend':info.type;return `<button class="cell calendar-cell ${same?'':'outside'} ${cellType}" title="${esc(info.label)}" onclick="selectDay('${key(d)}',${!same})"><span class="daynum ${isToday?'today':''}">${d.getDate()}</span>${special?`<span class="calendar-mini-tag ${info.type}">${esc(info.short)}</span>`:''}<div class="events">${ev.slice(0,2).map(eventHTML).join('')}${ev.length>2?`<span class="more">+${ev.length-2} još</span>`:''}${checks.map(a=>`<span class="assessment-marker">• ${esc(a.title)}</span>`).join('')}</div></button>`}).join('')}</div></div>`}
+function monthView(){let first=new Date(activeDate.getFullYear(),activeDate.getMonth(),1),start=startWeek(first),days=Array.from({length:42},(_,i)=>plus(start,i));return `<div class="month"><div class="weekdays">${wd.map(x=>`<div>${x}</div>`).join('')}</div><div class="month-grid">${days.map(d=>{let same=d.getMonth()===activeDate.getMonth(),isToday=key(d)===key(new Date()),ev=calendarDayLessons(d),blocks=blockPeriodsForDate(key(d)),checks=assessments.filter(a=>a.date===key(d)),info=schoolDayInfo(d),special=info.type==='holiday'||info.type==='break',cellType=info.type==='weekend'?'weekend':info.type;return `<button class="cell calendar-cell ${same?'':'outside'} ${cellType}" title="${esc(info.label)}" onclick="selectDay('${key(d)}',${!same})"><span class="daynum ${isToday?'today':''}">${d.getDate()}</span>${special?`<span class="calendar-mini-tag ${info.type}">${esc(info.short)}</span>`:''}<div class="events">${ev.slice(0,2).map(eventHTML).join('')}${ev.length>2?`<span class="more">+${ev.length-2} još</span>`:''}${checks.map(a=>`<span class="assessment-marker">• ${esc(a.title)}</span>`).join('')}${blocks.slice(0,2).map(b=>`<span class="block-calendar-chip" onclick="event.stopPropagation();openBlockDate('${key(d)}')">▧ Blok · ${esc(b.className)}</span>`).join('')}${blocks.length>2?`<span class="more">+${blocks.length-2} blokova</span>`:''}</div></button>`}).join('')}</div></div>`}
 function scheduleView(){
  let days=view==='day'?[activeDate]:Array.from({length:5},(_,i)=>plus(startWeek(activeDate),i));
  const startMin=7*60,endMin=20*60,pxPerHour=50,totalH=(endMin-startMin)/60*pxPerHour;
- return `<div class="schedule"><div class="schedule-head" style="grid-template-columns:48px repeat(${days.length},minmax(0,1fr))"><div class="time-head">VREME</div>${days.map(d=>`<div class="weekday-head ${key(d)===key(new Date())?'current':''}"><span>${wd[(d.getDay()+6)%7]}</span><b>${d.getDate()}</b></div>`).join('')}</div><div class="schedule-body" style="grid-template-columns:48px repeat(${days.length},minmax(0,1fr))"><div class="time-gutter" style="grid-template-rows:repeat(13,50px)">${Array.from({length:13},(_,i)=>`<div>${pad(7+i)}:00</div>`).join('')}</div>${days.map(d=>`<div class="schedule-col" style="height:${totalH}px">${Array.from({length:13},()=>'<div class="hour" style="height:50px"></div>').join('')}${calendarDayLessons(d).map(x=>{let top=((timeToMinutes(x.start)-startMin)/60)*pxPerHour,dur=((timeToMinutes(x.end)-timeToMinutes(x.start))/60)*pxPerHour,[c,t]=x.generated?[x.color||meta[x.subject]?.[0]||'#71849a',x.background||meta[x.subject]?.[1]||'#eef2f6']:(meta[x.subject]||['#71849a','#eef2f6']);let click=x.generated?`openScheduledOccurrence('${x.assignmentId}','${x.date}')`:`openLesson('${x.id}')`;return `<button class="schedule-event" style="top:${top}px;height:${Math.max(dur,34)}px;--c:${c};--t:${t}" onclick="${click}"><b>${esc(x.subject)}${x.generated?' · '+esc(x.lessonType):''}</b><span>${x.start}–${x.end} · ${esc(x.group||'')}</span><small>${esc(x.generated?(x.curriculumTitle||x.lessonType):x.title||'')}</small></button>`}).join('')}</div>`).join('')}</div></div>`;
+ return `<div class="schedule"><div class="schedule-head" style="grid-template-columns:48px repeat(${days.length},minmax(0,1fr))"><div class="time-head">VREME</div>${days.map(d=>`<div class="weekday-head ${key(d)===key(new Date())?'current':''}"><span>${wd[(d.getDay()+6)%7]}</span><b>${d.getDate()}</b>${blockPeriodsForDate(key(d)).map(b=>`<small class="block-day-chip" onclick="openBlockDate('${key(d)}')">${esc(b.className)} · блок</small>`).join('')}</div>`).join('')}</div><div class="schedule-body" style="grid-template-columns:48px repeat(${days.length},minmax(0,1fr))"><div class="time-gutter" style="grid-template-rows:repeat(13,50px)">${Array.from({length:13},(_,i)=>`<div>${pad(7+i)}:00</div>`).join('')}</div>${days.map(d=>`<div class="schedule-col" style="height:${totalH}px">${Array.from({length:13},()=>'<div class="hour" style="height:50px"></div>').join('')}${calendarDayLessons(d).map(x=>{let top=((timeToMinutes(x.start)-startMin)/60)*pxPerHour,dur=((timeToMinutes(x.end)-timeToMinutes(x.start))/60)*pxPerHour,[c,t]=x.generated?[x.color||meta[x.subject]?.[0]||'#71849a',x.background||meta[x.subject]?.[1]||'#eef2f6']:(meta[x.subject]||['#71849a','#eef2f6']);let click=x.generated?`openScheduledOccurrence('${x.assignmentId}','${x.date}')`:`openLesson('${x.id}')`;return `<button class="schedule-event" style="top:${top}px;height:${Math.max(dur,34)}px;--c:${c};--t:${t}" onclick="${click}"><b>${esc(x.subject)}${x.generated?' · '+esc(x.lessonType):''}</b><span>${x.start}–${x.end} · ${esc(x.group||'')}</span><small>${esc(x.generated?(x.curriculumTitle||x.lessonType):x.title||'')}</small></button>`}).join('')}</div>`).join('')}</div></div>`;
 }
 function schoolMonthView(){
  let first=new Date(activeDate.getFullYear(),activeDate.getMonth(),1),start=startWeek(first),days=Array.from({length:42},(_,i)=>plus(start,i));
@@ -745,7 +768,7 @@ function renderSchoolYears(){
  const cards=schoolYears.slice().sort((a,b)=>b.start.localeCompare(a.start)).map(y=>`<section class="year-card ${y.label===schoolYear.label?'active-year':''}"><div class="kicker">${y.label===schoolYear.label?'AKTIVNA ŠKOLSKA GODINA':'ARHIVIRANA / SAČUVANA GODINA'}</div><h3>${esc(y.label)}</h3><p>${yearDateRange(y)}</p><div class="year-meta"><span>${y.teachingDays??'—'} nastavnih dana</span><span>${(weeklyAssignmentsStore[y.label]||[]).length} termina rasporeda</span></div><div class="year-actions">${y.label===schoolYear.label?'<button class="secondary" disabled>Trenutno aktivna</button>':`<button class="secondary" onclick="activateYear('${esc(y.label)}')">Aktiviraj godinu</button>`}<button class="secondary" onclick="openYearWizard('${esc(y.label)}')">Kopiraj podešavanja</button></div></section>`).join('');
  document.getElementById('mainContent').innerHTML=`<div class="content"><div class="welcome"><div><div class="eyebrow">PODEŠAVANJE I ARHIVA</div><h1>Školske godine</h1><p>Svaka godina ima svoj kalendar, raspored i planove. Prethodne godine ostaju sačuvane.</p></div><button class="primary" onclick="openYearWizard()">＋ Kreiraj novu godinu</button></div><div class="year-page-grid">${cards}</div><div class="schedule-hint" style="margin:16px 0 0"><b>Pravilo kopiranja:</b> kopiraju se kartice časova, predmeti, odeljenja, boje i rasporedi parnih/neparnih nedelja. Datumi praznika i raspusta se ne kopiraju automatski jer se menjaju iz godine u godinu. Blok-nastava nije uključena u ovaj postupak.</div></div>`;
 }
-function activateYear(label){const y=schoolYears.find(x=>x.label===label);if(!y)return;schoolYear={...y};activeYearLabel=label;timetableRows=timetableStore[label]||[];scheduleClasses=scheduleClassesStore[label]||[];weeklyAssignments=weeklyAssignmentsStore[label]||[];scheduleRegimes=scheduleRegimesStore[label]||[];saveSchoolYears();activeNav='Dashboard';document.getElementById('crumb').textContent='Dashboard';navRender();render();}
+function activateYear(label){const y=schoolYears.find(x=>x.label===label);if(!y)return;schoolYear={...y};activeYearLabel=label;timetableRows=timetableStore[label]||[];scheduleClasses=scheduleClassesStore[label]||[];weeklyAssignments=weeklyAssignmentsStore[label]||[];scheduleRegimes=scheduleRegimesStore[label]||[];blockPeriods=blockPeriodsStore[label]||[];curriculumScheduleIndexCache=null;saveSchoolYears();activeNav='Dashboard';document.getElementById('crumb').textContent='Dashboard';navRender();render();}
 function openYearWizard(copyLabel){
  const suggestedStart=`${Number(schoolYear.start.slice(0,4))+1}-09-01`,suggestedEnd=`${Number(schoolYear.end.slice(0,4))+1}-06-18`,source=copyLabel||schoolYear.label;
  document.getElementById('overlay').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><form class="modal wizard-modal" onsubmit="createSchoolYear(event,'${esc(source)}')"><div class="modal-top"><span class="kicker">NOVI CIKLUS PLANIRANJA</span><button type="button" class="icon-btn" onclick="closeModal()">✕</button></div><h2 style="margin-top:10px">Kreiraj školsku godinu</h2><p class="modal-sub">Prvo definiši period trajanja, a zatim izaberi da li želiš da preuzmeš podešavanja prethodne godine.</p><div class="wizard-steps"><span class="wizard-step active"><i>1</i> Godina</span><span class="wizard-line"></span><span class="wizard-step"><i>2</i> Podešavanja</span><span class="wizard-line"></span><span class="wizard-step"><i>3</i> Raspored</span></div><div class="formgrid"><label class="field">Datum početka<input id="yearStart" type="date" value="${suggestedStart}" required></label><label class="field">Datum završetka<input id="yearEnd" type="date" value="${suggestedEnd}" required></label></div><label class="field">Naziv školske godine<input id="yearLabel" value="${suggestedStart.slice(0,4)}/${String(Number(suggestedStart.slice(0,4))+1).slice(-2)}" required></label><label style="margin-top:18px">Kako želiš da započneš?</label><label class="wizard-choice"><input type="radio" name="yearCopyMode" value="copy" checked><span><b>Kopiraj podešavanja prethodne godine (${esc(source)})</b><small>Preuzmi predmete, odeljenja, boje i nedeljni raspored za parne i neparne mesece. Posle kopiranja možeš sve da izmeniš.</small></span></label><label class="wizard-choice"><input type="radio" name="yearCopyMode" value="blank"><span><b>Počni od praznog planera</b><small>Nova godina bez prethodnih predmeta, odeljenja i termina rasporeda.</small></span></label><div class="wizard-note" style="margin-top:12px">Kalendar praznika, raspusta i nastavnih dana unosi se ili uvozi zasebno za novu godinu. Stari datumi se ne prepisuju. Blok-nastava se ne kopira.</div><div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">Otkaži</button><button type="submit" class="primary">Kreiraj godinu i nastavi →</button></div></form></div>`;
