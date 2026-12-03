@@ -374,73 +374,76 @@ function curriculumRowType(row){
 }
 function getCurriculumScheduleIndex(){
  if(curriculumScheduleIndexCache)return curriculumScheduleIndexCache;
- const byLessonId={},byOccurrence={},rowsBySlot={};
- for(const [subjectName,rows] of Object.entries(notionLessonRows2026_27)){
-  for(const row of rows){
-   const slotId=row.scheduleId;
-   if(!slotId||!notionScheduleSlots2026_27[slotId])continue;
-   (rowsBySlot[slotId]||(rowsBySlot[slotId]=[])).push({...row,sourceSubject:subjectName});
-  }
- }
- for(const [slotId,slotRows] of Object.entries(rowsBySlot)){
-  const slot=notionScheduleSlots2026_27[slotId];
-  const assignments=weeklyAssignments.filter(a=>{
-   if(a.parity!==slot.parity||a.day!==slot.day||Number(String(a.periodId||'').slice(1))!==Number(String(slot.periodId||'').slice(1)))return false;
-   const card=getClassCard(a.classId);
-   if(!card)return false;
-   return curriculumClassKey(card.group)===curriculumClassKey(slot.className)&&
-    curriculumSubjectKey(card.subject)===curriculumSubjectKey(slot.subject)&&
-    curriculumGroupKey(card.groupName)===curriculumGroupKey(slot.group);
-  });
-  if(!assignments.length)continue;
-  const tracks=[];
-  if(assignments.length===1){
-   tracks.push({assignment:assignments[0],rows:slotRows});
-  }else{
-   for(const assignment of assignments){
-    const card=getClassCard(assignment.classId),mode=getCurriculumCardType(card);
-    const rows=slotRows.filter(row=>curriculumRowType(row)===mode||(mode==="other"&&curriculumRowType(row)==="other"));
-    if(rows.length)tracks.push({assignment,rows});
-   }
-  }
-  for(const track of tracks){
-   const assignment=track.assignment;
-   const period=timetablePeriods.find(p=>p.id===assignment.periodId);
-   if(!period)continue;
-   const occurrences=[];
-   let current=parse(schoolYear.start),last=parse(schoolYear.end);
-   while(current<=last){
-    const date=key(current),dayIndex=(current.getDay()+6)%7;
-    if(dayIndex===slot.day&&schoolDayInfo(date).type==="working"){
-     const regime=getScheduleRegime(date);
-     if(regime&&regime.parity===slot.parity){
-      occurrences.push({date,assignmentId:assignment.id,start:period.start});
-     }
+ const byLessonId={},byOccurrence={};
+ const subjectsByKey=new Map(notionSubjects2026_27.map(s=>[s.notionSubject,s]));
+ for(const subjectName of Object.keys(notionLessonRows2026_27)){
+  const subject=subjectsByKey.get(subjectName);
+  if(!subject)continue;
+  const rows=notionLessonRows2026_27[subjectName]||[];
+  const allCards=scheduleClasses.filter(card=>
+   curriculumClassKey(card.group)===curriculumClassKey(subject.className)&&
+   curriculumSubjectKey(card.subject)===curriculumSubjectKey(subject.name)
+  );
+  if(!allCards.length)continue;
+  const groups=[...new Set(rows.map(row=>curriculumGroupKey(row.group)))];
+  for(const group of groups){
+   const groupRows=rows.filter(row=>curriculumGroupKey(row.group)===group);
+   let cards=allCards.filter(card=>curriculumGroupKey(card.groupName)===group);
+   if(!cards.length&&allCards.length===1)cards=allCards;
+   if(!cards.length)continue;
+   const modes=[...new Set(cards.map(getCurriculumCardType))];
+   const tracks=[];
+   if(modes.length>1){
+    for(const mode of modes){
+     const trackCards=cards.filter(card=>getCurriculumCardType(card)===mode);
+     const trackRows=groupRows.filter(row=>{
+      const rowMode=curriculumRowType(row);
+      return rowMode===mode||(rowMode==="other"&&mode===modes[0]);
+     });
+     if(trackCards.length&&trackRows.length)tracks.push({cards:trackCards,rows:trackRows});
     }
-    current=plus(current,1);
+   }else{
+    tracks.push({cards,rows:groupRows});
    }
-   const ordered=track.rows.slice().sort((a,b)=>
-    (a.order??999999)-(b.order??999999)||
-    (a.period??99)-(b.period??99)||
-    String(a.id).localeCompare(String(b.id))
-   );
-   const byOrder=new Map();
-   for(const row of ordered){
-    const order=Number(row.order);
-    if(!Number.isFinite(order)||order<1)continue;
-    if(!byOrder.has(order))byOrder.set(order,[]);
-    byOrder.get(order).push(row);
-   }
-   const orders=[...byOrder.keys()].sort((a,b)=>a-b);
-   orders.forEach((order,index)=>{
-    const occurrence=occurrences[index];
-    if(!occurrence)return;
-    for(const row of byOrder.get(order)){
+   for(const track of tracks){
+    const cardIds=new Set(track.cards.map(card=>card.id));
+    const assignments=weeklyAssignments.filter(a=>cardIds.has(a.classId));
+    const occurrences=[];
+    let current=parse(schoolYear.start),last=parse(schoolYear.end);
+    while(current<=last){
+     const date=key(current),dayIndex=(current.getDay()+6)%7;
+     if(dayIndex<5&&schoolDayInfo(date).type==="working"){
+      const regime=getScheduleRegime(date);
+      if(regime){
+       for(const assignment of assignments){
+        if(assignment.parity!==regime.parity||assignment.day!==dayIndex)continue;
+        const period=timetablePeriods.find(p=>p.id===assignment.periodId);
+        if(!period)continue;
+        occurrences.push({
+         date,
+         assignmentId:assignment.id,
+         start:period.start,
+         periodId:assignment.periodId
+        });
+       }
+      }
+     }
+     current=plus(current,1);
+    }
+    occurrences.sort((a,b)=>
+     (a.date+a.start).localeCompare(b.date+b.start)||
+     String(a.periodId).localeCompare(String(b.periodId))
+    );
+    for(const row of track.rows){
+     const ordinal=Number(row.order);
+     if(!Number.isInteger(ordinal)||ordinal<1)continue;
+     const occurrence=occurrences[ordinal-1];
+     if(!occurrence)continue;
      byLessonId[row.id]=occurrence;
      const occurrenceKey=occurrence.assignmentId+"|"+occurrence.date;
      (byOccurrence[occurrenceKey]||(byOccurrence[occurrenceKey]=[])).push(row.id);
     }
-   });
+   }
   }
  }
  curriculumScheduleIndexCache={byLessonId,byOccurrence};
@@ -456,7 +459,8 @@ function getCurriculumDateForLesson(id){
 function subjectUnits(subject){
  return (notionLessonRows2026_27[subject]||[]).map(row=>{
   const data=mergedUnit(row),override=unitOverrides[row.id]||{};
-  return {...data,date:Object.prototype.hasOwnProperty.call(override,"date")?override.date:getCurriculumDateForLesson(row.id)};
+  const date=override.dateManuallySet===true?override.date:getCurriculumDateForLesson(row.id);
+  return {...data,date};
  });
 }
 function findUnit(id){
@@ -464,7 +468,8 @@ function findUnit(id){
   const row=rows.find(x=>x.id===id);
   if(row){
    const override=unitOverrides[id]||{},data=mergedUnit(row);
-   return {subject,row:{...data,date:Object.prototype.hasOwnProperty.call(override,"date")?override.date:getCurriculumDateForLesson(id)}};
+   const date=override.dateManuallySet===true?override.date:getCurriculumDateForLesson(id);
+   return {subject,row:{...data,date}};
   }
  }
  return null;
@@ -482,42 +487,44 @@ function changeUnitStatus(id,status){
 }
 function saveLessonPage(){
  const found=findUnit(selectedUnitId);
- if(!found){alert('Наставна јединица није пронађена.');return;}
- const value=id=>document.getElementById(id)?.value??'';
- const title=value('unitEditTitle').trim();
- if(!title){alert('Унеси назив наставне јединице.');document.getElementById('unitEditTitle')?.focus();return;}
- const rawDate=value('unitEditDate').trim();
+ if(!found){alert("Наставна јединица није пронађена.");return;}
+ const value=id=>document.getElementById(id)?.value??"";
+ const title=value("unitEditTitle").trim();
+ if(!title){alert("Унеси назив наставне јединице.");document.getElementById("unitEditTitle")?.focus();return;}
+ const rawDate=value("unitEditDate").trim();
  const validDate=rawDate&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(rawDate);
+ const timetableDate=getCurriculumDateForLesson(selectedUnitId);
+ const manualDate=!!validDate&&rawDate!==timetableDate;
  const nextEntry={
   ...(unitOverrides[selectedUnitId]||{}),
   title,
-  status:value('unitEditStatus'),
-  type:value('unitEditType').trim(),
-  group:value('unitEditGroup').trim(),
-  module:value('unitEditModule').trim(),
-  notes:value('unitEditNotes').trim()
+  status:value("unitEditStatus"),
+  type:value("unitEditType").trim(),
+  group:value("unitEditGroup").trim(),
+  module:value("unitEditModule").trim(),
+  notes:value("unitEditNotes").trim(),
+  dateManuallySet:manualDate
  };
- // A blank date means "use the date calculated from the timetable", not "erase it".
- if(validDate)nextEntry.date=rawDate;
+ if(manualDate)nextEntry.date=rawDate;
  else delete nextEntry.date;
  const nextOverrides={...unitOverrides,[selectedUnitId]:nextEntry};
  try{
-  localStorage.setItem('moj-planer-unit-overrides',JSON.stringify(nextOverrides));
+  localStorage.setItem("moj-planer-unit-overrides",JSON.stringify(nextOverrides));
   unitOverrides=nextOverrides;
   renderLessonPage();
-  const note=document.querySelector('.unit-editor-saved-note');
+  const note=document.querySelector(".unit-editor-saved-note");
   if(note){
-   note.classList.add('is-saved');
+   note.classList.add("is-saved");
    note.innerHTML='<span class="save-dot"></span> Измене су успешно сачуване у овом прегледачу.';
   }
  }catch(error){
-  console.error('Moj planer: čuvanje nastavne jedinice nije uspelo.',error);
-  const note=document.querySelector('.unit-editor-saved-note');
+  console.error("Moj planer: čuvanje nastavne jedinice nije uspelo.",error);
+  const note=document.querySelector(".unit-editor-saved-note");
   if(note){
-   note.classList.add('is-error');
+   note.classList.add("is-error");
    note.innerHTML='<span class="save-dot"></span> Чување није успело. Провери простор у прегледачу и покушај поново.';
   }
-  alert('Измене нису сачуване. Прегледач није дозволио упис у локалну меморију. Покушај поново или преузми резервну копију.');
+  alert("Измене нису сачуване. Прегледач није дозволио упис у локалну меморију. Покушај поново или преузми резервну копију.");
  }
 }
 function resetLessonPage(){
