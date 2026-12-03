@@ -715,7 +715,7 @@ function timetableOccurrencesForDay(d){
 }
 
 function calendarDayLessons(d){
- const dateKey=key(d);
+ const dateKey=typeof d==='string'?d:key(d);
  const generated=timetableOccurrencesForDay(d);
  // Demo events only illustrate the first prototype. Once a real weekly timetable is entered, do not mix them into the live calendar.
  const manual=dayLessons(d).filter(x=>!(weeklyAssignments.length&&String(x.id).startsWith('demo-')));
