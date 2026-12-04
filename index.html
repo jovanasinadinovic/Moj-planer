@@ -937,13 +937,13 @@ function calendarDayLessons(d){
 function timetableSubjectCode(subject){
  const value=String(subject||'').trim();
  const codes={'Nacrtna geometrija':'NG','Statika':'ST','Tehnologija':'T','Kultura življenja':'KŽ'};
- return codes[value]||value.split(/\\s+/).map(part=>part.charAt(0)).join('').toUpperCase();
+ return codes[value]||value.split(' ').filter(Boolean).map(part=>part.charAt(0)).join('').toUpperCase();
 }
 function timetableClassCode(group){
  const value=String(group||'').trim();
  const roman={'I':'1','II':'2','III':'3','IV':'4'};
- const match=value.match(/^([IVX]+)\\s*[-–/]\\s*(\\d+)$/i);
- return match?((roman[match[1].toUpperCase()]||match[1])+'.'+match[2]):value;
+ const parts=value.replace('–','-').replace('/','-').split('-').map(part=>part.trim());
+ return parts.length===2?(roman[parts[0].toUpperCase()]||parts[0])+'.'+parts[1]:value;
 }
 function eventHTML(x){
  if(x.generated){
