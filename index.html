@@ -326,6 +326,49 @@ button.schedule-event.schedule-event.meeting-entry small{
 }
 .event.obligation-entry{background:#eee8f7!important;border:1px solid #d9cbea!important;border-left:4px solid #a58ac5!important;color:#59466f!important}
 .event.meeting-entry{background:#fbeaf1!important;border:1px solid #f0c9d8!important;border-left:4px solid #d987a8!important;color:#75445a!important}
+
+/* Mobile typography: extra-large, easier-to-read text */
+@media(max-width:720px){
+  .upcoming-list{padding:0 16px}
+  .upcoming{gap:12px;min-height:82px;padding:12px 2px}
+  .datebox{width:46px;height:48px;flex-basis:46px;border-radius:10px}
+  .datebox b,.assess-date b{font-size:19px}
+  .datebox small,.assess-date small{font-size:11px}
+  .up-detail{gap:5px}
+  .up-detail b,.assess-name b{font-size:15px;line-height:1.35;white-space:normal}
+  .up-detail span,.assess-name span{font-size:13px;line-height:1.4}
+  .up-detail small{font-size:12px;line-height:1.35}
+  .assess-item{gap:12px;padding:13px 16px;min-height:76px}
+  .assess-date{width:48px;height:48px;flex:0 0 48px}
+  .subject-card h3{font-size:17px;line-height:1.45}
+  .subject-class,.subject-hours,.subject-count{font-size:13px}
+  .subject-count b{font-size:15px}
+  .unit-row-title b,.unit-title-cell b{font-size:14px;line-height:1.55}
+  .unit-table th,.unit-table td{font-size:13px}
+  .unit-table th{font-size:12px}
+  .unit-table .unit-date,.unit-table .unit-number{font-size:12px}
+  .unit-title-cell small,.unit-table-meta{font-size:12px;line-height:1.45}
+  .scheduled-unit-row .scheduled-unit-open,.scheduled-curriculum-list>button{font-size:14px;line-height:1.5}
+  .scheduled-curriculum-list>b{font-size:13px}
+  .schedule-event b{font-size:13px;line-height:1.3}
+  .schedule-event span,.schedule-event small{font-size:12px;line-height:1.3}
+  .time-gutter div{font-size:11px}
+  .weekday-head span{font-size:11px}
+  .weekday-head b{font-size:13px}
+  .legend span{font-size:13px}
+  .panel-head h2,.panel-title{font-size:21px}
+  .panel-head .more{font-size:13px}
+  .tip b,.regime-intro b{font-size:14px}
+  .tip p,.regime-intro p{font-size:13px;line-height:1.55}
+}
+@media(max-width:430px){
+  .upcoming{min-height:86px}
+  .up-detail b,.assess-name b{font-size:16px}
+  .up-detail span,.assess-name span{font-size:14px}
+  .up-detail small{font-size:13px}
+  .schedule-event b{font-size:14px}
+  .schedule-event span,.schedule-event small{font-size:13px}
+}
 </style>
 </head>
 <body>
