@@ -201,14 +201,15 @@
 .block-calendar-day:nth-child(7n){border-right:0}
 .block-calendar-day:hover{background:#fafbfd}
 .block-calendar-day.outside{background:#fafbfc;opacity:.5}
-.block-calendar-day.has-block{background:#fbf8f1}
+.block-calendar-day.has-block{background:#fff}
 .block-calendar-day.selected{box-shadow:inset 0 0 0 2px #b29b70;z-index:1}
 .block-day-number{display:grid;place-items:center;min-width:23px;height:23px;border-radius:50%;color:#596777;font-size:10px;font-weight:700}
 .block-day-number.today{color:#fff;background:#6886ad}
-.block-day-event,.block-calendar-chip{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 5px;border-radius:5px;background:#f2eadb;color:#8d7347;font-size:8px;font-weight:700}
+.block-day-event,.block-calendar-chip,.block-day-chip{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 5px;border-radius:5px;background:var(--block-bg,#f2eadb);color:var(--block-color,#8d7347);border:1px solid var(--block-border,#e5d8c0);font-size:8px;font-weight:700}
 .block-calendar-chip{cursor:pointer}
-.block-day-chip{display:block;margin-top:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 4px;border-radius:4px;background:#f2eadb;color:#8d7347;font-size:7px;font-weight:700;cursor:pointer}
-.block-legend-dot{background:#b69a70!important}
+.block-day-chip{margin-top:4px;padding:3px 4px;border-radius:4px;font-size:7px;cursor:pointer}
+.block-selected-item{border-left:3px solid var(--block-color,#b69a70);padding-left:9px}
+.block-legend-dot{background:linear-gradient(90deg,#8ba6c7 0 25%,#8db59b 25% 50%,#b09acb 50% 75%,#d2a27b 75%)!important}
 .block-selected-list{padding:0 14px 13px}
 .block-selected-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #eef1f4}
 .block-selected-item>div:first-child{min-width:0;display:flex;flex-direction:column;gap:5px}
@@ -1199,7 +1200,7 @@ function eventHTML(x){
  return '<span class="event '+(x.status==='Realizovan'?'done':'')+'" style="--c:'+pair[0]+';--t:'+pair[1]+'" onclick="event.stopPropagation();openLesson(\''+x.id+'\')"><i></i>'+x.start+' '+esc(x.subject)+'</span>';
 }
 
-function monthView(){let first=new Date(activeDate.getFullYear(),activeDate.getMonth(),1),start=startWeek(first),days=Array.from({length:42},(_,i)=>plus(start,i));return `<div class="month"><div class="weekdays">${wd.map(x=>`<div>${x}</div>`).join('')}</div><div class="month-grid">${days.map(d=>{let same=d.getMonth()===activeDate.getMonth(),isToday=key(d)===key(new Date()),ev=calendarDayLessons(d),blocks=blockPeriodsForDate(key(d)),checks=assessments.filter(a=>a.date===key(d)),info=schoolDayInfo(d),special=info.type==='holiday'||info.type==='break',cellType=info.type==='weekend'?'weekend':info.type;return `<button class="cell calendar-cell ${same?'':'outside'} ${cellType}" title="${esc(info.label)}" onclick="selectDay('${key(d)}',${!same})"><span class="daynum ${isToday?'today':''}">${d.getDate()}</span>${special?`<span class="calendar-mini-tag ${info.type}">${esc(info.short)}</span>`:''}<div class="events">${ev.slice(0,2).map(eventHTML).join('')}${ev.length>2?`<span class="more">+${ev.length-2} još</span>`:''}${checks.map(a=>`<span class="assessment-marker">• ${esc(a.title)}</span>`).join('')}${blocks.slice(0,2).map(b=>`<span class="block-calendar-chip" onclick="event.stopPropagation();openBlockDate('${key(d)}')">▧ Blok · ${esc(b.className)}</span>`).join('')}${blocks.length>2?`<span class="more">+${blocks.length-2} blokova</span>`:''}</div></button>`}).join('')}</div></div>`}
+function monthView(){let first=new Date(activeDate.getFullYear(),activeDate.getMonth(),1),start=startWeek(first),days=Array.from({length:42},(_,i)=>plus(start,i));return `<div class="month"><div class="weekdays">${wd.map(x=>`<div>${x}</div>`).join('')}</div><div class="month-grid">${days.map(d=>{let same=d.getMonth()===activeDate.getMonth(),isToday=key(d)===key(new Date()),ev=calendarDayLessons(d),blocks=blockPeriodsForDate(key(d)),checks=assessments.filter(a=>a.date===key(d)),info=schoolDayInfo(d),special=info.type==='holiday'||info.type==='break',cellType=info.type==='weekend'?'weekend':info.type;return `<button class="cell calendar-cell ${same?'':'outside'} ${cellType}" title="${esc(info.label)}" onclick="selectDay('${key(d)}',${!same})"><span class="daynum ${isToday?'today':''}">${d.getDate()}</span>${special?`<span class="calendar-mini-tag ${info.type}">${esc(info.short)}</span>`:''}<div class="events">${ev.slice(0,2).map(eventHTML).join('')}${ev.length>2?`<span class="more">+${ev.length-2} još</span>`:''}${checks.map(a=>`<span class="assessment-marker">• ${esc(a.title)}</span>`).join('')}${blocks.slice(0,2).map(b=>`<span class="block-calendar-chip" style="${blockClassColor(b.className)}" onclick="event.stopPropagation();openBlockDate('${key(d)}')">▧ Blok · ${esc(b.className)}</span>`).join('')}${blocks.length>2?`<span class="more">+${blocks.length-2} blokova</span>`:''}</div></button>`}).join('')}</div></div>`}
 function renderDashboardDuties(day,timeAt){
  const dateKey=key(day),regime=getScheduleRegime(dateKey);
  if(!regime||schoolDayInfo(dateKey).type!=='working')return '';
@@ -1221,7 +1222,7 @@ function scheduleView(){
  const timeAt=m=>(m-startMin)*pxPerMinute;
  const ruler=timetablePeriods.map(p=>{const n=Number(p.id.slice(1));return `<div style="position:absolute;top:${timeAt(timeToMinutes(p.start))}px;left:0;right:0;white-space:nowrap"><b style="display:block;color:#647181;font-size:8px;font-weight:700">${n}. čas</b><span style="display:block;color:#8994a1;font-size:9px">${p.start}</span></div>`}).join('');
  const hourLines=timetablePeriods.map(p=>'<div class="hour period-hour-line" style="position:absolute;top:'+timeAt(timeToMinutes(p.start))+'px;left:0;right:0;height:1px"></div>').join('');
- return `<div class="schedule"><div class="schedule-head" style="grid-template-columns:58px repeat(${days.length},minmax(0,1fr))"><div class="time-head">ČAS</div>${days.map(d=>`<div class="weekday-head ${key(d)===key(new Date())?'current':''}"><span>${wd[(d.getDay()+6)%7]}</span><b>${d.getDate()}</b>${blockPeriodsForDate(key(d)).map(b=>`<small class="block-day-chip" onclick="openBlockDate('${key(d)}')">${esc(b.className)} · блок</small>`).join('')}</div>`).join('')}</div><div class="schedule-body" style="grid-template-columns:58px repeat(${days.length},minmax(0,1fr))"><div class="time-gutter" style="height:${totalH}px">${ruler}</div>${days.map(d=>`<div class="schedule-col" style="height:${totalH}px">${hourLines}${renderDashboardDuties(d,timeAt)}${calendarDayLessons(d).map(x=>{let top=timeAt(timeToMinutes(x.start)),dur=(timeToMinutes(x.end)-timeToMinutes(x.start))*pxPerMinute,[c,t]=x.calendarEntry?(x.kind==='meeting'?['#8b72b5','#f2eef8']:['#b18445','#f8f2e8']):x.generated?[x.color||meta[x.subject]?.[0]||'#71849a',x.background||meta[x.subject]?.[1]||'#eef2f6']:(meta[x.subject]||['#71849a','#eef2f6']);let click=x.calendarEntry?`openCalendarEntry('${x.id}')`:x.generated?`openScheduledOccurrence('${x.assignmentId}','${x.date}')`:`openLesson('${x.id}')`;let customClass=x.calendarEntry?(x.kind==='meeting'?' calendar-entry meeting-entry':' calendar-entry obligation-entry'):'';return x.generated?`<button class="schedule-event lesson-card-layout" style="top:${top}px;height:${Math.max(dur,34)}px;--c:${c};--t:${t}" onclick="${click}"><span class="lesson-card-top"><span>${esc(timetableSubjectCode(x.subject))}</span><span class="lesson-card-room">${esc(x.room||'')}</span></span><span class="lesson-card-class">${esc(timetableClassCode(x.group))}</span></button>`:`<button class="schedule-event${customClass}" style="top:${top}px;height:${Math.max(dur,34)}px;--c:${c};--t:${t}" onclick="${click}"><b>${x.calendarEntry?(x.kind==='meeting'?'Састанак':'Обавеза')+' · '+esc(x.title):esc(x.subject)}</b><span><span class="schedule-time">${x.start}–${x.end}</span>${x.calendarEntry&&x.location?' · '+esc(x.location):' · '+esc(x.group||'')}</span>${x.calendarEntry?(x.note?`<small>${esc(x.note)}</small>`:''):`<small>${esc(x.lessonType||'')}</small>`}</button>`}).join('')}</div>`).join('')}</div></div>`;
+ return `<div class="schedule"><div class="schedule-head" style="grid-template-columns:58px repeat(${days.length},minmax(0,1fr))"><div class="time-head">ČAS</div>${days.map(d=>`<div class="weekday-head ${key(d)===key(new Date())?'current':''}"><span>${wd[(d.getDay()+6)%7]}</span><b>${d.getDate()}</b>${blockPeriodsForDate(key(d)).map(b=>`<small class="block-day-chip" style="${blockClassColor(b.className)}" onclick="openBlockDate('${key(d)}')">${esc(b.className)} · блок</small>`).join('')}</div>`).join('')}</div><div class="schedule-body" style="grid-template-columns:58px repeat(${days.length},minmax(0,1fr))"><div class="time-gutter" style="height:${totalH}px">${ruler}</div>${days.map(d=>`<div class="schedule-col" style="height:${totalH}px">${hourLines}${renderDashboardDuties(d,timeAt)}${calendarDayLessons(d).map(x=>{let top=timeAt(timeToMinutes(x.start)),dur=(timeToMinutes(x.end)-timeToMinutes(x.start))*pxPerMinute,[c,t]=x.calendarEntry?(x.kind==='meeting'?['#8b72b5','#f2eef8']:['#b18445','#f8f2e8']):x.generated?[x.color||meta[x.subject]?.[0]||'#71849a',x.background||meta[x.subject]?.[1]||'#eef2f6']:(meta[x.subject]||['#71849a','#eef2f6']);let click=x.calendarEntry?`openCalendarEntry('${x.id}')`:x.generated?`openScheduledOccurrence('${x.assignmentId}','${x.date}')`:`openLesson('${x.id}')`;let customClass=x.calendarEntry?(x.kind==='meeting'?' calendar-entry meeting-entry':' calendar-entry obligation-entry'):'';return x.generated?`<button class="schedule-event lesson-card-layout" style="top:${top}px;height:${Math.max(dur,34)}px;--c:${c};--t:${t}" onclick="${click}"><span class="lesson-card-top"><span>${esc(timetableSubjectCode(x.subject))}</span><span class="lesson-card-room">${esc(x.room||'')}</span></span><span class="lesson-card-class">${esc(timetableClassCode(x.group))}</span></button>`:`<button class="schedule-event${customClass}" style="top:${top}px;height:${Math.max(dur,34)}px;--c:${c};--t:${t}" onclick="${click}"><b>${x.calendarEntry?(x.kind==='meeting'?'Састанак':'Обавеза')+' · '+esc(x.title):esc(x.subject)}</b><span><span class="schedule-time">${x.start}–${x.end}</span>${x.calendarEntry&&x.location?' · '+esc(x.location):' · '+esc(x.group||'')}</span>${x.calendarEntry?(x.note?`<small>${esc(x.note)}</small>`:''):`<small>${esc(x.lessonType||'')}</small>`}</button>`}).join('')}</div>`).join('')}</div></div>`;
 }
 function schoolMonthView(){
  let first=new Date(activeDate.getFullYear(),activeDate.getMonth(),1),start=startWeek(first),days=Array.from({length:42},(_,i)=>plus(start,i));
@@ -1245,6 +1246,22 @@ function renderSchoolCalendar(){
 }
 
 
+const blockClassColors=[
+ ['#55769F','#E7EEF7','#C8D7E9'],
+ ['#527F68','#E8F2EB','#C9E0D0'],
+ ['#80669F','#F0EAF6','#D9CBE8'],
+ ['#A36F48','#F7EEE5','#E8D5C2'],
+ ['#A45F78','#F7EAF0','#EACBD8'],
+ ['#638A91','#E8F1F2','#C9DEE0'],
+ ['#8A814D','#F3F0E2','#E3DDBD'],
+ ['#667A9D','#EBEFF6','#CDD7E8']
+];
+function blockClassColor(className){
+ const name=String(className||'').trim().toLocaleUpperCase('sr');
+ let hash=0;for(let i=0;i<name.length;i++)hash=(hash*31+name.charCodeAt(i))>>>0;
+ const c=blockClassColors[hash%blockClassColors.length];
+ return '--block-color:'+c[0]+';--block-bg:'+c[1]+';--block-border:'+c[2];
+}
 function getBlockClassOptions(){
  return [...new Set([...(classCatalog||[]),...scheduleClasses.map(c=>c.group)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'sr'));
 }
@@ -1258,7 +1275,7 @@ function blockMonthView(){
  const first=new Date(activeDate.getFullYear(),activeDate.getMonth(),1),start=startWeek(first),days=Array.from({length:42},(_,i)=>plus(start,i));
  const dayCells=days.map(d=>{
   const dateKey=key(d),same=d.getMonth()===activeDate.getMonth(),items=blockPeriodsForDate(dateKey),selected=dateKey===blockSelectedDate,isToday=dateKey===key(new Date());
-  const events=items.slice(0,2).map(x=>'<span class="block-day-event">'+esc(x.className)+' · блок</span>').join('');
+  const events=items.slice(0,2).map(x=>'<span class="block-day-event" style="'+blockClassColor(x.className)+'">'+esc(x.className)+' · блок</span>').join('');
   return '<button class="block-calendar-day '+(same?'':'outside')+' '+(items.length?'has-block':'')+' '+(selected?'selected':'')+'" onclick="selectBlockDate(\''+dateKey+'\')"><span class="block-day-number '+(isToday?'today':'')+'">'+d.getDate()+'</span>'+events+(items.length>2?'<span class="more">+'+(items.length-2)+'</span>':'')+'</button>';
  }).join('');
  return '<div class="block-calendar-month"><div class="school-calendar-weekdays">'+wd.map(x=>'<div>'+x+'</div>').join('')+'</div><div class="block-calendar-grid">'+dayCells+'</div></div>';
@@ -1305,7 +1322,7 @@ function renderBlockCalendar(){
   const period=esc(formatDateShort(x.start)+(x.end!==x.start?' – '+formatDateShort(x.end):''));
   return '<tr><td><b>'+esc(x.className)+'</b>'+(x.groupName?'<small class="block-table-sub">'+esc(x.groupName)+'</small>':'')+'</td><td>'+period+'</td><td>'+esc(x.title||'Blok-nastava')+'</td><td>'+esc(x.note||'—')+'</td><td><div class="schedule-row-actions"><button onclick="selectBlockDate(\''+x.start+'\')">Datum</button><button onclick="openBlockPeriodModal(\''+x.id+'\')">Izmeni</button><button onclick="deleteBlockPeriod(\''+x.id+'\')">Obriši</button></div></td></tr>';
  }).join('');
- const selectedBlocks=itemsForDate.map(x=>'<div class="block-selected-item"><div><b>'+esc(x.className)+(x.groupName?' · '+esc(x.groupName):'')+'</b><span>'+esc(x.title||'Blok-nastava')+(x.note?' · '+esc(x.note):'')+'</span></div><div class="schedule-row-actions"><button onclick="openBlockPeriodModal(\''+x.id+'\')">Izmeni</button><button onclick="deleteBlockPeriod(\''+x.id+'\')">Obriši</button></div></div>').join('');
+ const selectedBlocks=itemsForDate.map(x=>'<div class="block-selected-item" style="'+blockClassColor(x.className)+'"><div><b>'+esc(x.className)+(x.groupName?' · '+esc(x.groupName):'')+'</b><span>'+esc(x.title||'Blok-nastava')+(x.note?' · '+esc(x.note):'')+'</span></div><div class="schedule-row-actions"><button onclick="openBlockPeriodModal(\''+x.id+'\')">Izmeni</button><button onclick="deleteBlockPeriod(\''+x.id+'\')">Obriši</button></div></div>').join('');
  document.getElementById('mainContent').innerHTML=
  '<div class="content">'+schoolCalendarTabs()+
  '<div class="welcome"><div><div class="eyebrow">IZUZECI OD REDOVNOG RASPOREDA · '+esc(schoolYear.label)+'</div><h1>Blok-nastava odeljenja</h1><p>Unesi kada je neko odeljenje na blok-nastavi. Planer će izostaviti tvoje časove koji se preklapaju i pomeriti nastavne jedinice na sledeći odgovarajući termin istog rasporeda.</p></div><button class="primary" onclick="openBlockPeriodModal()">＋ Dodaj blok-nastavu</button></div>'+
