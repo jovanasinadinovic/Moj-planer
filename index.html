@@ -1407,15 +1407,15 @@ function openClassModal(id){
  <label class="field">Vrsta nastave<select id="cLessonType"><option value="Predavanje" ${(old?.lessonType||'Predavanje')==='Predavanje'?'selected':''}>Predavanje</option><option value="Vežbe" ${old?.lessonType==='Vežbe'?'selected':''}>Vežbe</option></select></label>
  <label class="field">Odeljenje<input id="cClassGroup" value="${esc(old?.group||'')}" placeholder="Npr. II-7" required></label>
  <label class="field">Grupa (opciono)<input id="cGroup" value="${esc(old?.groupName||'')}" placeholder="Npr. 1. grupa, A, B"></label>
- <label class="field">Učionica (opciono)<input id="cRoom" value="${esc(old?.room||'')}" placeholder="Npr. Kabinet 12"></label>
+ <div class="field"><b>Učionice prema vrsti rasporeda</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:7px"><label class="field">Parni raspored<input id="cRoomParni" value="${esc(old?.roomParni||old?.room||'')}" placeholder="Npr. U21"></label><label class="field">Neparni raspored<input id="cRoomNeparni" value="${esc(old?.roomNeparni||old?.room||'')}" placeholder="Npr. U21"></label></div><small style="display:block;color:#718091;font-size:10px;line-height:1.45;margin-top:5px">Unesi učionicu za svaki raspored posebno. Kartica časa će automatski prikazati onu koja važi za izabrani datum.</small></div>
  <label class="field">Boja kartice<div class="class-form-color"><input id="cColor" type="color" value="${color}"/><span style="color:#718091;font-size:9px">Boja se prikazuje u listi i na rasporedu.</span></div></label>
  <div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">Otkaži</button><button type="submit" class="primary">${old?'Sačuvaj izmene':'＋ Dodaj na listu'}</button></div></form></div>`;
 }
 function saveClassCard(e,id){
- e.preventDefault();const subject=document.getElementById('cSubject').value.trim(),lessonType=document.getElementById('cLessonType').value,group=document.getElementById('cClassGroup').value.trim(),groupName=document.getElementById('cGroup').value.trim(),room=document.getElementById('cRoom').value.trim(),color=document.getElementById('cColor').value;
+ e.preventDefault();const subject=document.getElementById('cSubject').value.trim(),lessonType=document.getElementById('cLessonType').value,group=document.getElementById('cClassGroup').value.trim(),groupName=document.getElementById('cGroup').value.trim(),roomParni=document.getElementById('cRoomParni').value.trim(),roomNeparni=document.getElementById('cRoomNeparni').value.trim(),color=document.getElementById('cColor').value;
  if(!subject){alert('Unesi naziv predmeta.');document.getElementById('cSubject').focus();return}
  if(!group){alert('Unesi odeljenje.');document.getElementById('cClassGroup').focus();return}
- const c={id:id||`class-${Date.now()}`,subject,lessonType,group,groupName,room,color,background:meta[subject]?.[1]||'#eef2f6'};
+ const c={id:id||`class-${Date.now()}`,subject,lessonType,group,groupName,roomParni,roomNeparni,room:roomParni||roomNeparni||'',color,background:meta[subject]?.[1]||'#eef2f6'};
  if(id){scheduleClasses=scheduleClasses.map(x=>x.id===id?c:x)}else scheduleClasses.push(c);saveScheduleBuilder();closeModal();renderScheduleManager();
 }
 function deleteClassCard(id){const used=weeklyAssignments.filter(a=>a.classId===id).length;if(!confirm(used?`Ova kartica je postavljena ${used} puta. Brisanjem će biti uklonjena i sa svih tih termina. Nastaviti?`:'Obrisati karticu sa liste?'))return;scheduleClasses=scheduleClasses.filter(c=>c.id!==id);weeklyAssignments=weeklyAssignments.filter(a=>a.classId!==id);saveScheduleBuilder();renderScheduleManager();}
