@@ -1328,26 +1328,31 @@ function periodPosition(p){return (timeToMinutes(p.start)-timelineStart)*timelin
 function getClassCard(id){return scheduleClasses.find(c=>c.id===id);}
 function classStyle(c){const [color,bg]=meta[c.subject]||[c.color||'#71849a','#eef2f6'];return `--card-color:${c.color||color};--card-bg:${c.background||bg};--card-border:${c.color||color}55`;}
 function renderClassCard(c){const details=[c.lessonType||'Predavanje',c.group,c.groupName?`Grupa ${c.groupName}`:'',c.roomParni?`Parni: ${c.roomParni}`:'',c.roomNeparni?`Neparni: ${c.roomNeparni}`:'',(!c.roomParni&&!c.roomNeparni&&c.room)?c.room:''].filter(Boolean).join(' · ');return `<div class="class-card" draggable="true" style="${classStyle(c)}" ondragstart="startClassDrag(event,'${c.id}')" ondragend="endTimetableDrag()" onclick="openClassModal('${c.id}')" title="Prevuci karticu u raspored ili klikni da je izmeniš"><span class="class-card-mark">▦</span><span class="class-card-copy"><b>${esc(c.subject)}</b><span>${esc(details)}</span></span><span class="class-card-actions"><button type="button" title="Izmeni" onclick="event.stopPropagation();openClassModal('${c.id}')">⚙</button><button type="button" title="Obriši" onclick="event.stopPropagation();deleteClassCard('${c.id}')">×</button></span></div>`;}
-function getDutyPeriodNumber(d){
- if(Number(d.periodNumber)>=1&&Number(d.periodNumber)<=7)return Number(d.periodNumber);
+function getDutyPeriodRange(d){
+ const from=Number(d.periodFrom??d.periodNumber??1),to=Number(d.periodTo??d.periodNumber??from);
+ if(from>=1&&from<=7&&to>=from&&to<=7)return {from,to};
+ if(Number(d.periodNumber)>=1&&Number(d.periodNumber)<=7)return {from:Number(d.periodNumber),to:Number(d.periodNumber)};
  const oldTime=d.start?timeToMinutes(d.start):null;
- if(oldTime===null||!Number.isFinite(oldTime))return 1;
+ if(oldTime===null||!Number.isFinite(oldTime))return {from:1,to:1};
  const nearest=timetablePeriods.reduce((best,p)=>Math.abs(timeToMinutes(p.start)-oldTime)<Math.abs(timeToMinutes(best.start)-oldTime)?p:best,timetablePeriods[0]);
- return Number(nearest.id.slice(1))||1;
+ const n=Number(nearest.id.slice(1))||1;return {from:n,to:n};
 }
 function renderTimetableDuties(day){
  return weeklyDuties.filter(d=>d.day===day&&(d.parity==='both'||d.parity===timetableParity)).map(d=>{
-  const n=getDutyPeriodNumber(d),periods=timetablePeriods.filter(p=>Number(p.id.slice(1))===n);
-  return periods.map(p=>`<button type="button" class="duty-line" style="top:${Math.max(0,periodPosition(p)-2)}px;height:3px" onclick="openDutyModal('${d.id}')" title="Dežurstvo pre ${n}. časa"><span>DEŽURSTVO · PRE ${n}. ČASA</span></button>`).join('');
+  const range=getDutyPeriodRange(d),periods=timetablePeriods.filter(p=>{const n=Number(p.id.slice(1));return n>=range.from&&n<=range.to;});
+  return periods.map(p=>{const n=Number(p.id.slice(1));return `<button type="button" class="duty-line" style="top:${Math.max(0,periodPosition(p)-2)}px;height:3px" onclick="openDutyModal('${d.id}')" title="Dežurstvo pre ${n}. časa"><span>DEŽURSTVO · PRE ${n}. ČASA</span></button>`;}).join('');
  }).join('');
 }
 function openDutyModal(id){
- const old=weeklyDuties.find(d=>d.id===id),selectedPeriod=old?getDutyPeriodNumber(old):1;
- document.getElementById('overlay').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><form class="modal" onsubmit="saveDuty(event,'${id||''}')"><div class="modal-top"><span class="kicker">NEDELJNO DEŽURSTVO</span><button type="button" class="icon-btn" onclick="closeModal()">✕</button></div><h2 style="margin-top:10px">${old?'Izmeni dežurstvo':'Dodaj dežurstvo'}</h2><label class="field">Dan<select id="dutyDay">${timetableDays.map((d,i)=>`<option value="${i}" ${Number(old?.day??0)===i?'selected':''}>${d}</option>`).join('')}</select></label><label class="field">Važi za<select id="dutyParity"><option value="both" ${!old||old.parity==='both'?'selected':''}>Parni i neparni raspored</option><option value="parni" ${old?.parity==='parni'?'selected':''}>Samo parni</option><option value="neparni" ${old?.parity==='neparni'?'selected':''}>Samo neparni</option></select></label><label class="field">Dežurstvo pre časa<select id="dutyPeriod">${Array.from({length:7},(_,i)=>i+1).map(n=>`<option value="${n}" ${selectedPeriod===n?'selected':''}>${n}. čas</option>`).join('')}</select></label><div class="modal-actions">${old?`<button type="button" class="secondary" onclick="deleteDuty('${id}')">Obriši</button>`:''}<button type="button" class="secondary" onclick="closeModal()">Otkaži</button><button class="primary" type="submit">Sačuvaj</button></div></form></div>`;
+ const old=weeklyDuties.find(d=>d.id===id),selectedRange=old?getDutyPeriodRange(old):{from:1,to:1};
+ const periodOptions=Array.from({length:7},(_,i)=>i+1);
+ document.getElementById('overlay').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><form class="modal" onsubmit="saveDuty(event,'${id||''}')"><div class="modal-top"><span class="kicker">NEDELJNO DEŽURSTVO</span><button type="button" class="icon-btn" onclick="closeModal()">✕</button></div><h2 style="margin-top:10px">${old?'Izmeni dežurstvo':'Dodaj dežurstvo'}</h2><label class="field">Dan<select id="dutyDay">${timetableDays.map((d,i)=>`<option value="${i}" ${Number(old?.day??0)===i?'selected':''}>${d}</option>`).join('')}</select></label><label class="field">Važi za<select id="dutyParity"><option value="both" ${!old||old.parity==='both'?'selected':''}>Parni i neparni raspored</option><option value="parni" ${old?.parity==='parni'?'selected':''}>Samo parni</option><option value="neparni" ${old?.parity==='neparni'?'selected':''}>Samo neparni</option></select></label><div class="formgrid"><label class="field">Od časa<select id="dutyPeriodFrom">${periodOptions.map(n=>`<option value="${n}" ${selectedRange.from===n?'selected':''}>${n}. čas</option>`).join('')}</select></label><label class="field">Do časa<select id="dutyPeriodTo">${periodOptions.map(n=>`<option value="${n}" ${selectedRange.to===n?'selected':''}>${n}. čas</option>`).join('')}</select></label></div><div class="modal-actions">${old?`<button type="button" class="secondary" onclick="deleteDuty('${id}')">Obriši</button>`:''}<button type="button" class="secondary" onclick="closeModal()">Otkaži</button><button class="primary" type="submit">Sačuvaj</button></div></form></div>`;
 }
 function saveDuty(e,id){
  e.preventDefault();
- const item={id:id||`duty-${Date.now()}`,day:Number(document.getElementById('dutyDay').value),parity:document.getElementById('dutyParity').value,periodNumber:Number(document.getElementById('dutyPeriod').value)};
+ const periodFrom=Number(document.getElementById('dutyPeriodFrom').value),periodTo=Number(document.getElementById('dutyPeriodTo').value);
+ if(periodTo<periodFrom){alert('Polje „Do časa” ne može biti manje od polja „Od časa”.');return;}
+ const item={id:id||`duty-${Date.now()}`,day:Number(document.getElementById('dutyDay').value),parity:document.getElementById('dutyParity').value,periodFrom,periodTo};
  weeklyDuties=id?weeklyDuties.map(d=>d.id===id?item:d):[...weeklyDuties,item];
  saveWeeklyDuties();closeModal();renderScheduleManager();
 }
