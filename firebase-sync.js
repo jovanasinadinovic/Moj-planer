@@ -2,7 +2,7 @@
    Data is only transferred after the user explicitly chooses a source. */
 (() => {
   const firebaseConfig = {
-    apiKey: "AIzaSyD1eNiAmafYH94R4Laf3ZW6G9nHU0oDYMA",
+    apiKey: "AIzaSyD1eNiAmafYH94R4lAf3ZWG6G9nHUOoDYMA",
     authDomain: "moj-planer-87dc5.firebaseapp.com",
     projectId: "moj-planer-87dc5",
     storageBucket: "moj-planer-87dc5.firebasestorage.app",
