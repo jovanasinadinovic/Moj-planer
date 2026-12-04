@@ -442,40 +442,54 @@ button.schedule-event.schedule-event.meeting-entry small{
 @media(max-width:720px){.schedule-event.lesson-card-layout{padding:4px 5px!important}.schedule-event.lesson-card-layout .lesson-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:3px;width:100%;font-size:8px;line-height:1.1}.schedule-event.lesson-card-layout .lesson-card-top>span:first-child{min-width:0;flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis}.schedule-event.lesson-card-layout .lesson-card-room{display:block;flex:0 1 auto;max-width:45%;text-align:right;font-size:8px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.schedule-event.lesson-card-layout .lesson-card-class{font-size:16px}}
 
 
-/* Dashboard layout: calendar left, upcoming lessons and actions right */
-@media(min-width:721px){
-  .dashboard{
+/* Dashboard repair v2: explicitly show calendar and place next lessons beside it */
+@media screen and (min-width:721px){
+  #mainContent .content .dashboard{
     display:grid!important;
-    grid-template-columns:minmax(0,1.7fr) minmax(270px,.9fr)!important;
-    gap:18px!important;
+    grid-template-columns:minmax(0,1.65fr) minmax(300px,.9fr)!important;
+    grid-auto-flow:row!important;
     align-items:start!important;
+    gap:18px!important;
+    width:100%!important;
   }
-  .dashboard-main{
+  #mainContent .content .dashboard > .dashboard-main{
     display:block!important;
-    grid-column:1!important;
+    visibility:visible!important;
+    grid-column:1 / 2!important;
     grid-row:1!important;
-    width:100%!important;
     min-width:0!important;
+    width:100%!important;
+    height:auto!important;
   }
-  .dashboard-main>.panel{
+  #mainContent .content .dashboard > .dashboard-main > section.panel{
     display:block!important;
+    visibility:visible!important;
     width:100%!important;
     min-width:0!important;
   }
-  .dashboard>.right{
+  #mainContent .content .dashboard > aside.right{
     display:flex!important;
+    visibility:visible!important;
     flex-direction:column!important;
-    grid-column:2!important;
+    grid-column:2 / 3!important;
     grid-row:1!important;
-    width:100%!important;
     min-width:0!important;
+    width:100%!important;
   }
 }
-@media(max-width:720px){
-  .dashboard{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
-  .dashboard-main,.dashboard>.right{grid-column:1!important;width:100%!important;min-width:0!important}
-  .dashboard-main{grid-row:1!important}
-  .dashboard>.right{grid-row:2!important}
+@media screen and (max-width:720px){
+  #mainContent .content .dashboard{
+    display:flex!important;
+    flex-direction:column!important;
+    width:100%!important;
+  }
+  #mainContent .content .dashboard > .dashboard-main,
+  #mainContent .content .dashboard > aside.right{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  #mainContent .content .dashboard > aside.right{display:flex!important;flex-direction:column!important}
 }
 </style>
 </head>
