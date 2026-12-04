@@ -492,6 +492,47 @@ button.schedule-event.schedule-event.meeting-entry small{
   #mainContent .content .dashboard > aside.right{display:flex!important;flex-direction:column!important}
 }
 
+
+/* Dashboard calendar restoration: desktop only */
+@media screen and (min-width: 721px) {
+  #mainContent .dashboard {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.65fr) minmax(340px, .85fr) !important;
+    grid-template-rows: auto !important;
+    align-items: start !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  #mainContent .dashboard > .dashboard-main {
+    display: block !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+  #mainContent .dashboard > .dashboard-main > .panel {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 420px !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+  #mainContent .dashboard > aside.right {
+    display: flex !important;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+}
+
 /* FINAL DESKTOP DASHBOARD LAYOUT FIX */
 @media (min-width: 721px) {
   .dashboard {
@@ -887,7 +928,8 @@ function saveLessonPage(){
  try{
   localStorage.setItem("moj-planer-unit-overrides",JSON.stringify(nextOverrides));
   unitOverrides=nextOverrides;
-  renderLessonPage();
+  // After saving, return to the subject's lesson-unit list.
+  renderSubjectDetail();
   const note=document.querySelector(".unit-editor-saved-note");
   if(note){
    note.classList.add("is-saved");
