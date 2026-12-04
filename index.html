@@ -934,6 +934,17 @@ function calendarDayLessons(d){
  const extras=calendarEntries.filter(x=>x.date===dateKey).map(x=>({...x,calendarEntry:true}));
  return [...manual,...generated,...extras].sort((a,b)=>a.start.localeCompare(b.start));
 }
+function timetableSubjectCode(subject){
+ const value=String(subject||'').trim();
+ const codes={'Nacrtna geometrija':'NG','Statika':'ST','Tehnologija':'T','Kultura življenja':'KŽ'};
+ return codes[value]||value.split(/\\s+/).map(part=>part.charAt(0)).join('').toUpperCase();
+}
+function timetableClassCode(group){
+ const value=String(group||'').trim();
+ const roman={'I':'1','II':'2','III':'3','IV':'4'};
+ const match=value.match(/^([IVX]+)\\s*[-–/]\\s*(\\d+)$/i);
+ return match?((roman[match[1].toUpperCase()]||match[1])+'.'+match[2]):value;
+}
 function eventHTML(x){
  if(x.generated){
   const c=x.color||meta[x.subject]?.[0]||'#71849a',t=x.background||meta[x.subject]?.[1]||'#eef2f6';
