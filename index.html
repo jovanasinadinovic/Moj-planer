@@ -441,6 +441,43 @@ button.schedule-event.schedule-event.meeting-entry small{
 .schedule-event.lesson-card-layout .lesson-card-top:has(.lesson-card-room:empty){justify-content:flex-start}
 @media(max-width:720px){.schedule-event.lesson-card-layout{padding:4px 5px!important}.schedule-event.lesson-card-layout .lesson-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:3px;width:100%;font-size:8px;line-height:1.1}.schedule-event.lesson-card-layout .lesson-card-top>span:first-child{min-width:0;flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis}.schedule-event.lesson-card-layout .lesson-card-room{display:block;flex:0 1 auto;max-width:45%;text-align:right;font-size:8px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.schedule-event.lesson-card-layout .lesson-card-class{font-size:16px}}
 
+
+/* Dashboard layout repair: keep the timetable visible beside the right column */
+@media(min-width:1101px){
+  .dashboard{
+    display:grid!important;
+    grid-template-columns:minmax(0,2fr) minmax(320px,.9fr)!important;
+    gap:22px!important;
+    align-items:start!important;
+  }
+  .dashboard-main{
+    display:grid!important;
+    grid-column:1!important;
+    grid-row:1!important;
+    width:100%!important;
+    min-width:0!important;
+    justify-self:stretch!important;
+  }
+  .dashboard-main>.panel{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  .dashboard>.right{
+    display:flex!important;
+    grid-column:2!important;
+    grid-row:1!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+}
+@media(max-width:1100px){
+  .dashboard{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+  .dashboard-main,.dashboard>.right{grid-column:1!important;width:100%!important;min-width:0!important}
+  .dashboard-main{grid-row:1!important}
+  .dashboard>.right{grid-row:2!important}
+}
+
 </style>
 </head>
 <body>
