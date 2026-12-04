@@ -652,6 +652,12 @@ button.schedule-event.schedule-event.meeting-entry small{
  border-bottom:0!important;
  background:transparent!important;
 }
+
+/* Fit all three text rows inside the shorter 35-minute lesson cards */
+.schedule-card.compact-period{padding:3px 6px 2px;gap:1px}
+.schedule-card.compact-period b{font-size:8px;line-height:1.05}
+.schedule-card.compact-period span,
+.schedule-card.compact-period small{font-size:7px;line-height:1.05}
 </style>
 </head>
 <body>
@@ -1469,7 +1475,7 @@ function saveDuty(e,id){
 }
 function deleteDuty(id){weeklyDuties=weeklyDuties.filter(d=>d.id!==id);saveWeeklyDuties();closeModal();if(activeNav==='Dashboard')render();else renderScheduleManager();}
 function renderTimetableAssignments(day){
- return weeklyAssignments.filter(a=>a.parity===timetableParity&&a.day===day).map(a=>{const c=getClassCard(a.classId),p=timetablePeriods.find(x=>x.id===a.periodId);if(!c||!p)return '';const detail=[c.lessonType||'Predavanje',c.group,c.groupName?`Grupa ${c.groupName}`:''].filter(Boolean).join(' · ');return `<button class="schedule-card" draggable="true" style="top:${periodPosition(p)}px;height:${p.duration*timelineScale}px;${classStyle(c)}" ondragstart="startAssignmentDrag(event,'${a.id}')" ondragend="endTimetableDrag()" onclick="openAssignmentModal('${a.id}')" title="${esc(c.subject)} · ${esc(detail)} · ${p.start}–${minutesToTime(timeToMinutes(p.start)+p.duration)}"><b>${esc(c.subject)}</b><span>${esc(detail)}</span><small>${p.id} · ${p.start}–${minutesToTime(timeToMinutes(p.start)+p.duration)}</small></button>`}).join('');
+ return weeklyAssignments.filter(a=>a.parity===timetableParity&&a.day===day).map(a=>{const c=getClassCard(a.classId),p=timetablePeriods.find(x=>x.id===a.periodId);if(!c||!p)return '';const detail=[c.lessonType||'Predavanje',c.group,c.groupName?`Grupa ${c.groupName}`:''].filter(Boolean).join(' · ');return `<button class="schedule-card${p.duration<=35?' compact-period':''}" draggable="true" style="top:${periodPosition(p)}px;height:${p.duration*timelineScale}px;${classStyle(c)}" ondragstart="startAssignmentDrag(event,'${a.id}')" ondragend="endTimetableDrag()" onclick="openAssignmentModal('${a.id}')" title="${esc(c.subject)} · ${esc(detail)} · ${p.start}–${minutesToTime(timeToMinutes(p.start)+p.duration)}"><b>${esc(c.subject)}</b><span>${esc(detail)}</span><small>${p.id} · ${p.start}–${minutesToTime(timeToMinutes(p.start)+p.duration)}</small></button>`}).join('');
 }
 function renderTimeRuler(){let labels=timetablePeriods.map(p=>`<span class="period-time-label" style="top:${periodPosition(p)}px"><b>${p.id}</b><small>${p.start}</small></span>`);return `<div class="time-ruler">${labels.join('')}</div>`;}
 function exportScheduleBackup(){
