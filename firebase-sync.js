@@ -105,7 +105,10 @@
       const remote = snap.data().storage;
       if (!remote || applyingCloud) return;
       const local = snapshot();
-      if (JSON.stringify(local) !== JSON.stringify(remote)) {
+      // Compare values in a fixed key order; Firestore may return object keys
+      // in a different order, which must not trigger a reload loop.
+      const differs = KEYS.some(k => (local[k] ?? null) !== (typeof remote[k] === 'string' ? remote[k] : null));
+      if (differs) {
         await applyCloud(remote);
       }
     }, err => { console.error(err); status('Greška pri sinhronizaciji — proveri Firestore pravila'); });
