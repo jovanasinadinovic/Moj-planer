@@ -1,5 +1,5 @@
-/* Moj Planer — Firebase Google sign-in and explicit cloud sync.
-   Cloud data is never imported or overwritten until the user chooses a direction. */
+/* Moj Planer — Firebase Google sign-in and Firestore sync.
+   Data is only transferred after the user explicitly chooses a source. */
 (() => {
   const firebaseConfig = {
     apiKey: "AIzaSyD1eNiAmafYH94R4Laf3ZW6G9nHU0oDYMA",
@@ -15,28 +15,67 @@
     'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries',
     'moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-block-periods'
   ];
+  const SYNC_FLAG = 'moj-planer-cloud-sync-enabled';
   let auth, db, user = null, mode = null, applyingCloud = false, unsubscribe = null, saveTimer = null;
   const $ = (id) => document.getElementById(id);
   const status = (message) => { const el=$('cloudStatus'); if(el) el.textContent=message; };
   const snapshot = () => Object.fromEntries(KEYS.map(k => [k, localStorage.getItem(k)]));
   const hasLocalData = () => KEYS.some(k => localStorage.getItem(k) !== null);
-  const hasData = (obj) => obj && KEYS.some(k => obj[k] !== null && obj[k] !== undefined);
+  const hasData = (obj) => !!obj && KEYS.some(k => typeof obj[k] === 'string');
+  function validateBackup(data) {
+    if (!data || data.type !== 'moj-planer-full-backup' || !data.storage || typeof data.storage !== 'object') {
+      throw new Error('Ovo nije prepoznata JSON rezervna kopija Moj planera.');
+    }
+    const missing = KEYS.filter(k => typeof data.storage[k] !== 'string');
+    if (missing.length) throw new Error('Kopija nema sve potrebne podatke (' + missing.join(', ') + ').');
+    return data.storage;
+  }
   function showChooser(cloudData) {
     const overlay = $('overlay');
     const cloudExists = hasData(cloudData);
-    overlay.innerHTML = `<div class="modal-bg"><div class="modal" style="max-width:520px">
+    overlay.innerHTML = `<div class="modal-bg"><div class="modal" style="max-width:540px">
       <div class="modal-top"><span class="kicker">SINHRONIZACIJA PODATAKA</span></div>
-      <h2 style="margin-top:10px">Odakle da preuzmemo podatke?</h2>
-      <p class="modal-sub">Nećemo ništa automatski prepisati. Izaberi izvor koji treba da bude glavni.</p>
-      <div style="display:grid;gap:10px;margin:18px 0">
-        <button class="primary" id="cloudUseLocal">Pošalji podatke sa ovog računara u oblak</button>
+      <h2 style="margin-top:10px">Izaberi izvor podataka</h2>
+      <p class="modal-sub">Pre prenosa proveri šta želiš da bude glavna kopija. Ništa se ne prepisuje bez tvog izbora.</p>
+      <div style="display:grid;gap:9px;margin:18px 0">
+        <button class="primary" id="cloudImportBackup">Uvezi JSON rezervnu kopiju u oblak</button>
+        <button class="secondary" id="cloudUseLocal" ${hasLocalData()?'':'disabled'}>Pošalji podatke sa ovog računara u oblak</button>
         <button class="secondary" id="cloudUseRemote" ${cloudExists?'':'disabled'}>Preuzmi podatke iz oblaka na ovaj računar</button>
       </div>
-      <p class="modal-sub">${cloudExists?'U oblaku već postoje podaci. Izbor će zameniti podatke na drugoj strani.':'U oblaku još nema sačuvanih podataka. Možeš prvo poslati lokalnu kopiju.'}</p>
+      <p class="modal-sub">${cloudExists?'U oblaku već postoje podaci. Uvoz JSON-a ili slanje lokalnih podataka zameniće postojeću kopiju u oblaku.':'U oblaku još nema podataka. Možeš uvesti JSON rezervnu kopiju ili poslati podatke sa ovog računara.'}</p>
       <div class="modal-actions"><button class="secondary" id="cloudCancel">Odustani</button></div>
+      <input id="cloudBackupFile" type="file" accept=".json,application/json" style="display:none">
     </div></div>`;
-    $('cloudUseLocal').onclick = async () => { closeModal(); await writeCloud(snapshot()); activateSync(); };
-    if (cloudExists) $('cloudUseRemote').onclick = async () => { closeModal(); await applyCloud(cloudData); activateSync(); };
+    $('cloudImportBackup').onclick = () => $('cloudBackupFile').click();
+    $('cloudBackupFile').onchange = async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const storage = validateBackup(parsed);
+        if (cloudExists && !confirm('U oblaku već postoje podaci. Da li sigurno želiš da ih zameniš podacima iz izabrane JSON kopije?')) return;
+        closeModal();
+        status('Uvozim rezervnu kopiju u oblak…');
+        await writeCloud(storage);
+        localStorage.setItem(SYNC_FLAG, 'yes');
+        await applyCloud(storage);
+      } catch (e) {
+        console.error(e);
+        alert(e.message || 'JSON kopija nije mogla da se uveze.');
+      }
+    };
+    $('cloudUseLocal').onclick = async () => {
+      if (!hasLocalData()) return;
+      if (cloudExists && !confirm('Ovo će zameniti podatke koji su trenutno u oblaku. Nastaviti?')) return;
+      try { closeModal(); await writeCloud(snapshot()); localStorage.setItem(SYNC_FLAG,'yes'); activateSync(); }
+      catch(e) { console.error(e); status('Slanje u oblak nije uspelo: '+e.message); }
+    };
+    if (cloudExists) $('cloudUseRemote').onclick = async () => {
+      if (!confirm('Podaci sa ovog računara biće zamenjeni podacima iz oblaka. Nastaviti?')) return;
+      closeModal();
+      localStorage.setItem(SYNC_FLAG,'yes');
+      await applyCloud(cloudData);
+    };
     $('cloudCancel').onclick = closeModal;
   }
   function closeModal(){ if(typeof window.closeModal==='function') window.closeModal(); else $('overlay').innerHTML=''; }
@@ -58,6 +97,7 @@
     status('Podaci su sačuvani u oblaku');
   }
   function activateSync() {
+    if (!user || mode === 'sync') return;
     mode = 'sync';
     if (unsubscribe) unsubscribe();
     unsubscribe = docRef().onSnapshot(async (snap) => {
@@ -66,7 +106,6 @@
       if (!remote || applyingCloud) return;
       const local = snapshot();
       if (JSON.stringify(local) !== JSON.stringify(remote)) {
-        // A remote update from another signed-in device wins only after sync was explicitly enabled.
         await applyCloud(remote);
       }
     }, err => { console.error(err); status('Greška pri sinhronizaciji — proveri Firestore pravila'); });
@@ -91,8 +130,8 @@
         try { const provider = new firebase.auth.GoogleAuthProvider(); await auth.signInWithPopup(provider); }
         catch(e) { console.error(e); status(e.code==='auth/unauthorized-domain'?'Domen nije dozvoljen u Firebase-u':'Prijava nije uspela: '+e.message); }
       } else {
-        const ref=docRef(), snap=await ref.get();
-        showChooser(snap.exists ? snap.data().storage : null);
+        try { const snap=await docRef().get(); showChooser(snap.exists ? snap.data().storage : null); }
+        catch(e) { console.error(e); status('Ne mogu da pročitam podatke iz oblaka: '+e.message); }
       }
     });
   }
@@ -116,8 +155,9 @@
       status('Oblak nije povezan');
       return;
     }
-    $('cloudLogin').textContent='Izaberi sinhronizaciju';
-    status('Prijavljena: '+(user.displayName || user.email || 'Google nalog')+' · izaberi sinhronizaciju');
+    $('cloudLogin').textContent='Sinhronizacija';
+    if (localStorage.getItem(SYNC_FLAG)==='yes') activateSync();
+    else status('Prijavljena: '+(user.displayName || user.email || 'Google nalog')+' · izaberi sinhronizaciju');
   }
   function start() {
     addControls();
