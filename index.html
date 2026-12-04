@@ -491,6 +491,43 @@ button.schedule-event.schedule-event.meeting-entry small{
   }
   #mainContent .content .dashboard > aside.right{display:flex!important;flex-direction:column!important}
 }
+
+/* FINAL DESKTOP DASHBOARD LAYOUT FIX */
+@media (min-width: 721px) {
+  .dashboard {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.7fr) minmax(320px, .9fr) !important;
+    grid-auto-flow: row !important;
+    align-items: start !important;
+    width: 100% !important;
+    gap: 18px !important;
+  }
+  .dashboard > .dashboard-main {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    visibility: visible !important;
+  }
+  .dashboard > .dashboard-main > section.panel {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    visibility: visible !important;
+  }
+  .dashboard > aside.right {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    visibility: visible !important;
+  }
+}
 </style>
 </head>
 <body>
