@@ -446,20 +446,20 @@ button.schedule-event.schedule-event.meeting-entry small{
 
 
 
-/* Dashboard: stable two-column desktop layout, stacked on phones */
+/* Dashboard layout: keep the main calendar visible beside the sidebar widgets */
 #mainContent .content .dashboard{
-  display:flex!important;
-  flex-direction:row!important;
-  align-items:flex-start!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(320px,390px)!important;
+  align-items:start!important;
   gap:18px!important;
   width:100%!important;
   min-width:0!important;
 }
 #mainContent .content .dashboard > .dashboard-main{
   display:block!important;
-  order:1!important;
-  flex:1 1 0!important;
-  width:auto!important;
+  grid-column:1!important;
+  grid-row:1!important;
+  width:100%!important;
   max-width:none!important;
   min-width:0!important;
   height:auto!important;
@@ -478,33 +478,37 @@ button.schedule-event.schedule-event.meeting-entry small{
 }
 #mainContent .content .dashboard > aside.right{
   display:flex!important;
-  order:2!important;
-  flex:0 0 clamp(320px,31%,390px)!important;
+  grid-column:2!important;
+  grid-row:1!important;
   flex-direction:column!important;
-  width:auto!important;
+  gap:14px!important;
+  width:100%!important;
   max-width:390px!important;
   min-width:0!important;
   visibility:visible!important;
   opacity:1!important;
 }
+@media screen and (max-width:1050px){
+  #mainContent .content .dashboard{
+    grid-template-columns:minmax(0,1fr) minmax(285px,36%)!important;
+    gap:14px!important;
+  }
+  #mainContent .content .dashboard > aside.right{max-width:none!important}
+}
 @media screen and (max-width:720px){
   #mainContent .content .dashboard{
-    display:flex!important;
-    flex-direction:column!important;
+    grid-template-columns:minmax(0,1fr)!important;
     align-items:stretch!important;
   }
   #mainContent .content .dashboard > .dashboard-main,
   #mainContent .content .dashboard > aside.right{
-    display:block!important;
-    order:initial!important;
-    flex:0 0 auto!important;
+    grid-column:1!important;
+    grid-row:auto!important;
     width:100%!important;
     max-width:none!important;
     min-width:0!important;
   }
-  #mainContent .content .dashboard > aside.right{display:flex!important}
 }
-
 /* Dashboard summary cards: four compact columns on phones */
 @media screen and (max-width:720px){
   #mainContent .content .welcome{display:block!important;margin-bottom:16px!important}
