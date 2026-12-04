@@ -564,14 +564,56 @@ button.schedule-event.schedule-event.meeting-entry small{
 }
 
 
-/* Dashboard calendar visibility safeguard: keep the calendar as the main full-width panel */
-#mainContent .content .dashboard{display:block!important;width:100%!important;min-width:0!important}
-#mainContent .content .dashboard>.dashboard-main{display:block!important;width:100%!important;min-width:0!important;margin:0 0 16px!important}
-#mainContent .content .dashboard>.dashboard-main>section.panel{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;min-height:420px!important;visibility:visible!important;opacity:1!important}
-#mainContent .content .dashboard>aside.right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px;width:100%!important;max-width:none!important}
-#mainContent .content .dashboard>aside.right>.dashboard-actions{grid-column:1/-1}
+/* Dashboard: calendar at two-thirds, upcoming items at one-third */
+#mainContent .content .dashboard{
+ display:grid!important;
+ grid-template-columns:minmax(0,2fr) minmax(320px,1fr)!important;
+ align-items:start!important;
+ gap:18px!important;
+ width:100%!important;
+ min-width:0!important;
+}
+#mainContent .content .dashboard>.dashboard-main{
+ display:block!important;
+ grid-column:1!important;
+ grid-row:1!important;
+ width:100%!important;
+ max-width:none!important;
+ min-width:0!important;
+ margin:0!important;
+}
+#mainContent .content .dashboard>.dashboard-main>section.panel{
+ display:block!important;
+ width:100%!important;
+ max-width:none!important;
+ min-width:0!important;
+ min-height:420px!important;
+ visibility:visible!important;
+ opacity:1!important;
+}
+#mainContent .content .dashboard>aside.right{
+ display:flex!important;
+ grid-column:2!important;
+ grid-row:1!important;
+ flex-direction:column!important;
+ align-items:stretch!important;
+ gap:14px!important;
+ width:100%!important;
+ max-width:none!important;
+ min-width:0!important;
+}
+#mainContent .content .dashboard>aside.right>.panel,
+#mainContent .content .dashboard>aside.right>.obligations-panel{width:100%!important;min-width:0!important}
+#mainContent .content .dashboard>aside.right>.dashboard-actions{display:flex!important;justify-content:flex-start!important;flex-wrap:wrap!important;width:100%!important;margin:0 0 0!important}
 .dashboard-calendar-error{margin:14px;padding:18px;border:1px solid #efd8d8;border-radius:9px;background:#fff8f8;color:#9b4343;font-size:12px}
-@media(max-width:720px){#mainContent .content .dashboard>aside.right{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:1050px){
+ #mainContent .content .dashboard{grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr)!important;gap:14px!important}
+}
+@media(max-width:720px){
+ #mainContent .content .dashboard{grid-template-columns:minmax(0,1fr)!important}
+ #mainContent .content .dashboard>.dashboard-main,
+ #mainContent .content .dashboard>aside.right{grid-column:1!important;grid-row:auto!important;width:100%!important;max-width:none!important}
+}
 </style>
 </head>
 <body>
