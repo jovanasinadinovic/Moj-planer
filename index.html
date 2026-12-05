@@ -1838,7 +1838,9 @@ function getCurriculumScheduleIndex(){
  for(const subjectName of Object.keys(notionLessonRows2026_27)){
   const subject=subjectsByKey.get(subjectName);
   if(!subject)continue;
-  const rows=notionLessonRows2026_27[subjectName]||[];
+  // Include rows added directly in the subject register as well as the original
+  // curriculum rows, so the 68th Statika II-3 lesson can use the same timetable.
+  const rows=[...(notionLessonRows2026_27[subjectName]||[]),...(extraSubjectUnits[subjectName]||[])].map(row=>mergedUnit(row));
   const allCards=scheduleClasses.filter(card=>
    curriculumClassKey(card.group)===curriculumClassKey(subject.className)&&
    curriculumSubjectKey(card.subject)===curriculumSubjectKey(subject.name)
@@ -1859,15 +1861,16 @@ function getCurriculumScheduleIndex(){
       const rowMode=curriculumRowType(row);
       return rowMode===mode||(rowMode==="other"&&mode===modes[0]);
      });
-     if(trackCards.length&&trackRows.length)tracks.push({cards:trackCards,rows:trackRows});
+     if(trackCards.length&&trackRows.length)tracks.push({cards:trackCards,rows:trackRows,mode});
     }
    }else{
-    tracks.push({cards,rows:groupRows});
+    tracks.push({cards,rows:groupRows,mode:modes[0]||"other"});
    }
    for(const track of tracks){
     const cardIds=new Set(track.cards.map(card=>card.id));
     const assignments=weeklyAssignments.filter(a=>cardIds.has(a.classId));
     const occurrences=[],originalOccurrences=[];
+    const isStatikaII3=subject.id==="statika-2-3";
     let current=parse(schoolYear.start),last=parse(schoolYear.end);
     while(current<=last){
      const date=key(current),dayIndex=(current.getDay()+6)%7;
@@ -1875,7 +1878,16 @@ function getCurriculumScheduleIndex(){
       const regime=getScheduleRegime(date);
       if(regime){
        for(const assignment of assignments){
-        if(assignment.parity!==regime.parity||assignment.day!==dayIndex)continue;
+        if(assignment.parity!==regime.parity)continue;
+        // Statika II-3 follows the teacher's confirmed parity timetable:
+        // odd: lecture Tue / exercise Thu; even: exercise Wed / lecture Fri.
+        // The period still comes from the saved timetable assignment.
+        let expectedDay=assignment.day;
+        if(isStatikaII3){
+         if(regime.parity==="neparni")expectedDay=track.mode==="theory"?1:track.mode==="practice"?3:assignment.day;
+         else if(regime.parity==="parni")expectedDay=track.mode==="theory"?4:track.mode==="practice"?2:assignment.day;
+        }
+        if(expectedDay!==dayIndex)continue;
         const period=timetablePeriods.find(p=>p.id===assignment.periodId);
         if(!period)continue;
         const occurrence={date,assignmentId:assignment.id,start:period.start,periodId:assignment.periodId};
@@ -1901,8 +1913,6 @@ function getCurriculumScheduleIndex(){
      const preferredIndex=baseIndex+offset;
      let occurrenceIndex=preferredIndex;
      const override=unitOverrides[row.id]||{};
-     // A lesson occurrence can belong to only one curriculum row. When two
-     // units share a corrected date, allocate the distinct periods in order.
      if(override.dateManuallySet===true&&override.date){
       const matchingIndexes=[];
       occurrences.forEach((item,index)=>{if(item.date===override.date&&!claimedOccurrenceIndexes.has(index))matchingIndexes.push(index);});
@@ -1944,8 +1954,9 @@ function subjectUnits(subject){
   return {...data,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
  const added=(extraSubjectUnits[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true).map(row=>{
-  const override=unitOverrides[row.id]||{};
-  return {...row,...override,date:override.dateManuallySet===true?override.date:(override.date||row.date||''),scheduleMoved:false,movedFrom:''};
+  const override=unitOverrides[row.id]||{},mapping=getCurriculumScheduleIndex().byLessonId[row.id];
+  const date=override.dateManuallySet===true?override.date:(mapping?.date||override.date||row.date||'');
+  return {...row,...override,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
  return base.concat(added);
 }
