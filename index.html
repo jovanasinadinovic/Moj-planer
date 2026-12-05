@@ -1967,7 +1967,7 @@ function getCurriculumScheduleIndex(){
     );
     for(let trackRowIndex=0;trackRowIndex<orderedTrackRows.length;trackRowIndex++){
      const row=orderedTrackRows[trackRowIndex];
-     const ordinal=Number(row.order);
+     const ordinal=Number(row._scheduleSequence);
      if(!Number.isInteger(ordinal)||ordinal<1)continue;
      const baseIndex=trackRowIndex;
      const offset=Number(unitOverrides[row.id]?.scheduleOccurrenceOffset||0);
