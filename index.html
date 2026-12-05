@@ -2040,7 +2040,7 @@ function subjectUnits(subject){
  const base=(notionLessonRows2026_27[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true).map(row=>{
   const data=mergedUnit(row),override=unitOverrides[row.id]||{},mapping=getCurriculumScheduleIndex().byLessonId[row.id];
   const manualDateIsWorking=override.dateManuallySet===true&&override.date&&schoolDayInfo(override.date).type==='working';
-  const date=manualDateIsWorking?override.date:(mapping?.date||row.date||'');
+  const date=manualDateIsWorking?override.date:(row.date||mapping?.date||'');
   return {...data,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
  const added=(extraSubjectUnits[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true).map(row=>{
@@ -2066,7 +2066,7 @@ function findUnit(id){
   if(row){
    const override=unitOverrides[id]||{},data=mergedUnit(row),mapping=getCurriculumScheduleIndex().byLessonId[id];
    const manualDateIsWorking=override.dateManuallySet===true&&override.date&&schoolDayInfo(override.date).type==='working';
-   const date=manualDateIsWorking?override.date:(mapping?.date||row.date||'');
+   const date=manualDateIsWorking?override.date:(row.date||mapping?.date||'');
    return {subject,row:{...data,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''}};
   }
  }
