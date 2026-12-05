@@ -193,6 +193,18 @@
 .unit-clear-title-button{color:#9a6258!important}
 .unit-clear-order-button{color:#627b9a!important}
 .unit-fill-series-button{color:#527f63!important;background:#f3f8f4!important;border-color:#d8e8dc!important}
+.unit-add-card{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:5px 14px;border:1px solid #d7e5dc;border-radius:9px;background:#f2f8f4;color:#527d63;cursor:pointer;text-align:left;transition:background .15s,border-color .15s,transform .15s}
+.unit-add-card:hover{background:#eaf4ed;border-color:#bcd5c4;transform:translateY(-1px)}
+.unit-add-icon{display:grid;place-items:center;width:29px;height:29px;border-radius:8px;background:#dfede3;color:#4e8060;font-size:20px;font-weight:500}
+.unit-add-card b{display:block;font:700 11px Manrope;color:#527d63}
+.unit-add-card small{display:block;margin-top:2px;font:500 9px Manrope;color:#8a9d90}
+.unit-add-panel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;padding:12px 14px;border:1px solid #dce8df;border-radius:10px;background:#f8fbf8}
+.unit-add-panel[hidden]{display:none}
+.unit-add-panel label{font:600 11px Manrope;color:#5e7165}
+.unit-add-panel input{width:76px;height:34px;padding:0 9px;border:1px solid #d9e4dc;border-radius:7px;background:#fff;color:#526b5a;font:600 12px Manrope}
+.unit-add-panel .primary{min-height:34px;font-size:10px}
+@media(max-width:700px){.unit-bulk-edit-actions{gap:7px}.unit-add-card{flex:1 1 100%;justify-content:center}}
+
 .unit-bulk-bar #copySelectedUnitsButton{border:1px solid #cbd9e8;border-radius:7px;padding:7px 10px;background:#edf3fa;color:#496c92;font:700 10px Manrope;cursor:pointer}
 .unit-bulk-bar #copySelectedUnitsButton:hover{background:#e2edf8}
 .unit-paste-notice{position:sticky;top:4px;z-index:5;margin:6px 0;padding:9px 12px;border:1px solid #cfe3d5;border-radius:8px;background:#f0f8f2;color:#4f805f;font:700 11px Manrope}
@@ -1694,6 +1706,8 @@ let activeUnitFilter='all', subjectUnitVisibleCount=50, subjectUnitSearch='';
 let selectedUnitIds=new Set(),unitDragActive=false,unitDragStartId=null,unitDragMoved=false,suppressUnitRowClick=false;
 
 let unitOverrides={};try{unitOverrides=JSON.parse(localStorage.getItem('moj-planer-unit-overrides')||'{}')||{}}catch{unitOverrides={}}
+let extraSubjectUnits={};try{extraSubjectUnits=JSON.parse(localStorage.getItem('moj-planer-extra-subject-units')||'{}')||{}}catch{extraSubjectUnits={}}
+function saveExtraSubjectUnits(){localStorage.setItem('moj-planer-extra-subject-units',JSON.stringify(extraSubjectUnits));}
 let unitSectionState={};try{unitSectionState=JSON.parse(localStorage.getItem('moj-planer-unit-sections')||'{}')||{}}catch{unitSectionState={}}
 let selectedUnitId=null;
 function saveUnitOverrides(){localStorage.setItem('moj-planer-unit-overrides',JSON.stringify(unitOverrides));}
@@ -1923,11 +1937,16 @@ function getCurriculumDateForLesson(id){
  return getCurriculumScheduleIndex().byLessonId[id]?.date||"";
 }
 function subjectUnits(subject){
- return (notionLessonRows2026_27[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true).map(row=>{
+ const base=(notionLessonRows2026_27[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true).map(row=>{
   const data=mergedUnit(row),override=unitOverrides[row.id]||{},mapping=getCurriculumScheduleIndex().byLessonId[row.id];
   const date=override.dateManuallySet===true?override.date:(mapping?.date||'');
   return {...data,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
+ const added=(extraSubjectUnits[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true).map(row=>{
+  const override=unitOverrides[row.id]||{};
+  return {...row,...override,date:override.dateManuallySet===true?override.date:(override.date||row.date||''),scheduleMoved:false,movedFrom:''};
+ });
+ return base.concat(added);
 }
 function hideSubjectUnit(id){
  const found=findUnit(id);if(!found)return;
@@ -1945,6 +1964,10 @@ function findUnit(id){
    const date=override.dateManuallySet===true?override.date:(mapping?.date||'');
    return {subject,row:{...data,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''}};
   }
+ }
+ for(const [subject,rows] of Object.entries(extraSubjectUnits)){
+  const row=rows.find(x=>x.id===id);
+  if(row){const override=unitOverrides[id]||{};return {subject,row:{...row,...override,date:override.dateManuallySet===true?override.date:(override.date||row.date||''),scheduleMoved:false,movedFrom:''}};}
  }
  return null;
 }
@@ -2062,14 +2085,14 @@ function changeUnitType(id,value){
 }
 function clearSubjectUnitTitles(){
  const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
- const rows=notionLessonRows2026_27[subject.notionSubject]||[];
- if(!confirm('Obrisati samo nazive svih nastavnih jedinica u predmetu „'+subject.name+'“? Datumi, tipovi časova, grupe, moduli, statusi i ostali podaci ostaju sačuvani.'))return;
+ const rows=subjectUnits(subject.notionSubject);
+ if(!confirm('Obrisati samo nazive svih наставних јединица u predmetu „'+subject.name+'“? Datumi, tipovi časova, grupe, moduli, statusi i ostali podaci ostaju sačuvani.'))return;
  rows.forEach(row=>unitOverrides[row.id]={...(unitOverrides[row.id]||{}),title:''});
  saveUnitOverrides();renderSubjectDetail();
 }
 function clearSubjectUnitOrders(){
  const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
- const rows=notionLessonRows2026_27[subject.notionSubject]||[];
+ const rows=subjectUnits(subject.notionSubject);
  if(!confirm('Obrisati samo редне бројеве свих наставних јединица у предмету „'+subject.name+'“? Сви остали подаци остају сачувани.'))return;
  rows.forEach(row=>unitOverrides[row.id]={...(unitOverrides[row.id]||{}),order:''});
  saveUnitOverrides();renderSubjectDetail();
@@ -2208,6 +2231,33 @@ function openUnitInSubjectList(id){
  document.getElementById('crumb').textContent='Nastavne jedinice';navRender();renderSubjectDetail();
  setTimeout(()=>{const row=document.querySelector('[data-unit-id="'+id+'"]');if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.add('unit-highlighted');}},80);
 }
+function toggleAddSubjectUnits(){
+ const panel=document.getElementById('addSubjectUnitsPanel');if(!panel)return;
+ panel.hidden=!panel.hidden;
+ if(!panel.hidden){const input=document.getElementById('newSubjectUnitCount');input?.focus();input?.select();}
+}
+function addSubjectUnits(){
+ const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
+ const input=document.getElementById('newSubjectUnitCount');
+ const count=Number(input?.value);
+ if(!Number.isInteger(count)||count<1||count>50){alert('Унеси број часова од 1 до 50.');return;}
+ const key=subject.notionSubject;
+ if(!Array.isArray(extraSubjectUnits[key]))extraSubjectUnits[key]=[];
+ const stamp=Date.now();
+ const created=[];
+ for(let i=0;i<count;i++){
+  const id='extra-'+stamp+'-'+i+'-'+Math.random().toString(36).slice(2,7);
+  const row={id,order:'',date:'',title:'',type:'',group:'',status:'Планирано',module:'',notes:'',period:9999};
+  extraSubjectUnits[key].push(row);created.push(id);
+ }
+ saveExtraSubjectUnits();
+ selectedUnitIds.clear();activeUnitFilter='all';subjectUnitSearch='';
+ highlightedUnitId=created[0]||null;subjectUnitVisibleCount=Math.max(50,subjectUnitVisibleCount);
+ renderSubjectDetail();
+ const panel=document.getElementById('addSubjectUnitsPanel');if(panel)panel.hidden=true;
+ const notice=document.createElement('div');notice.className='unit-paste-notice';notice.textContent='Додато је '+count+' '+(count===1?'ново час':count<5?'нова часа':'нових часова')+'. Унеси датум, редни број и остале податке у новим редовима.';
+ const target=document.querySelector('.subject-units-panel');if(target)target.insertBefore(notice,target.querySelector('#subjectUnitTable'));setTimeout(()=>notice.remove(),4500);
+}
 function backToSubjects(){selectedSubjectId=null;renderSubjects();}
 function setUnitFilter(value){activeUnitFilter=value;subjectUnitVisibleCount=50;renderSubjectUnitTable();}
 function filterSubjectUnits(value){subjectUnitSearch=value||'';subjectUnitVisibleCount=50;renderSubjectUnitTable();}
@@ -2338,8 +2388,8 @@ function renderSubjectDetail(){
  <div class="subject-detail-head"><button class="subject-back" onclick="backToSubjects()" title="Назад на предмете">‹</button><div class="subject-mark" style="background:${s.background};color:${s.color};width:40px;height:40px">${s.icon}</div><div class="subject-detail-title"><div class="eyebrow">ПРЕДМЕТ · ОДЕЉЕЊЕ ${s.className}</div><h1>${esc(s.name)}</h1><p>${s.hours} часова годишње · школска година 2026/27</p></div></div>
  <div class="unit-status-grid"><div class="unit-status-card done"><span>ОДРЖАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${held}</b><small>Преузето из Notion-а</small></div><div class="unit-status-card planned"><span>ПЛАНИРАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${planned}</b><small>Према плану наставе</small></div><div class="unit-status-card other"><span>ОСТАЛИ СТАТУСИ</span><b>${other}</b><small>Померање, отказано и без статуса</small></div></div>
  <section class="panel sequence-shift-panel"><div class="sequence-shift-heading"><div><div class="kicker">ИЗМЕНА РЕДОСЛЕДА НАСТАВЕ</div></div></div><div class="sequence-shift-controls"><label><select id="sequenceShiftUnit">${rows.slice().sort((a,b)=>(a.order??9999)-(b.order??9999)).map(row=>{const u=mergedUnit(row);return '<option value="'+esc(row.id)+'">'+esc((row.order??'')+'. '+u.title+(u.group?' · '+u.group:''))+'</option>';}).join('')}</select></label><label><span>Нови датум</span><input id="sequenceShiftDate" type="date" lang="sr-Latn"></label><button class="primary" onclick="previewSequenceShift()">Помери план</button></div><div class="sequence-shift-note">Померају се само наредне јединице истог типа часа и исте групе. Остали типови часова и групе остају непромењени.</div></section>
- <section class="panel subject-units-panel"><div class="panel-head"><div><div class="kicker">ЕВИДЕНЦИЈА НАСТАВЕ</div><h2>Наставне јединице <span class="unit-total-badge">${rows.length}</span></h2></div><span class="subject-class">${s.className}</span></div>
- <div class="unit-table-controls"><label class="unit-search"><span>⌕</span><input id="subjectUnitSearch" type="search" placeholder="Претражи наставне јединице..." value="${esc(subjectUnitSearch)}" oninput="filterSubjectUnits(this.value)"></label><div class="unit-filter-tabs" id="unitFilterTabs"></div></div><div class="unit-bulk-edit-actions"><button type="button" class="unit-clear-title-button" onclick="clearSubjectUnitTitles()">Обриши све наслове лекција</button><button type="button" class="unit-clear-order-button" onclick="clearSubjectUnitOrders()">Обриши све редне бројеве</button><button type="button" class="unit-fill-series-button" onclick="fillSubjectOrderSeries()">Настави нумерацију по примеру</button></div><div class="unit-selection-help">Кликни на ред или превуци мишем преко више редова да их селектујеш. За појединачно уређивање кликни на назив наставне јединице.</div>
+ <section class="panel subject-units-panel"><div class="panel-head"><div><div class="kicker">ЕВИДЕНЦИЈА НАСТАВЕ</div><h2>Наставне јединице <span class="unit-total-badge">${currentRows.length}</span></h2></div><span class="subject-class">${s.className}</span></div>
+ <div class="unit-table-controls"><label class="unit-search"><span>⌕</span><input id="subjectUnitSearch" type="search" placeholder="Претражи наставне јединице..." value="${esc(subjectUnitSearch)}" oninput="filterSubjectUnits(this.value)"></label><div class="unit-filter-tabs" id="unitFilterTabs"></div></div><div class="unit-bulk-edit-actions"><button type="button" class="unit-clear-title-button" onclick="clearSubjectUnitTitles()">Обриши све наслове лекција</button><button type="button" class="unit-clear-order-button" onclick="clearSubjectUnitOrders()">Обриши све редне бројеве</button><button type="button" class="unit-fill-series-button" onclick="fillSubjectOrderSeries()">Настави нумерацију по примеру</button><button type="button" class="unit-add-card" onclick="toggleAddSubjectUnits()"><span class="unit-add-icon">＋</span><span><b>Додај час</b><small>Додај нове редове</small></span></button></div><div class="unit-add-panel" id="addSubjectUnitsPanel" hidden><label for="newSubjectUnitCount">Колико часова желиш да додаш?</label><input id="newSubjectUnitCount" type="number" min="1" max="50" step="1" value="1" onkeydown="if(event.key==='Enter')addSubjectUnits()"><button type="button" class="primary" onclick="addSubjectUnits()">Додај часове</button></div><div class="unit-selection-help">Кликни на ред или превуци мишем преко више редова да их селектујеш. За појединачно уређивање кликни на назив наставне јединице.</div>
  <div id="subjectUnitTable"></div>
  </section>
  <div class="notion-source-note">Приказују се наставне јединице из школске 2026/27. године. Претрага и филтери раде унутар овог предмета, а подаци остају ускладиштени у самом планеру.</div>
