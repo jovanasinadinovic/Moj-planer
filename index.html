@@ -1979,7 +1979,7 @@ function findUnit(id){
  }
  for(const [subject,rows] of Object.entries(extraSubjectUnits)){
   const row=rows.find(x=>x.id===id);
-  if(row){const override=unitOverrides[id]||{};return {subject,row:{...row,...override,date:override.dateManuallySet===true?override.date:(override.date||row.date||''),scheduleMoved:false,movedFrom:''}};}
+  if(row){const override=unitOverrides[id]||{},mapping=getCurriculumScheduleIndex().byLessonId[id];return {subject,row:{...row,...override,date:override.dateManuallySet===true?override.date:(mapping?.date||override.date||row.date||''),scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''}};}
  }
  return null;
 }
@@ -2088,12 +2088,12 @@ function changeUnitOrder(id,value){
  if(raw==='')next.order='';
  else if(/^\d+$/.test(raw))next.order=Number(raw);
  else return;
- unitOverrides[id]=next;saveUnitOverrides();
+ unitOverrides[id]=next;saveUnitOverrides();curriculumScheduleIndexCache=null;
 }
 function changeUnitType(id,value){
  const found=findUnit(id);if(!found)return;
  unitOverrides[id]={...(unitOverrides[id]||{}),type:value||''};
- saveUnitOverrides();renderSubjectDetail();
+ saveUnitOverrides();curriculumScheduleIndexCache=null;renderSubjectDetail();
 }
 function clearSubjectUnitTitles(){
  const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
@@ -2263,6 +2263,7 @@ function addSubjectUnits(){
   extraSubjectUnits[key].push(row);created.push(id);
  }
  saveExtraSubjectUnits();
+ curriculumScheduleIndexCache=null;
  selectedUnitIds.clear();activeUnitFilter='all';subjectUnitSearch='';
  highlightedUnitId=created[0]||null;subjectUnitVisibleCount=Math.max(50,subjectUnitVisibleCount);
  renderSubjectDetail();
