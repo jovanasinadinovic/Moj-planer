@@ -745,20 +745,6 @@ button.schedule-event.schedule-event.meeting-entry small{
 #mainContent .schedule-event.lesson-card-layout:hover{
  box-shadow:0 3px 9px rgba(30,44,60,.10)!important;
 }
-
-.subject-schedule-settings{margin:0 0 16px;padding-bottom:14px}
-.subject-schedule-settings .panel-head{min-height:auto;padding-bottom:12px}
-.subject-schedule-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 18px}
-.subject-parity-card{padding:13px;border:1px solid #edf0f4;border-radius:10px;background:#fbfcfd}
-.subject-parity-title{margin-bottom:12px;color:#657b98;font-size:10px;font-weight:800;letter-spacing:.8px}
-.subject-day-group+.subject-day-group{margin-top:13px;padding-top:12px;border-top:1px solid #e9edf1}
-.subject-day-group>b{display:block;margin-bottom:8px;color:#485565;font-size:11px}
-.subject-day-options{display:flex;flex-wrap:wrap;gap:6px}
-.subject-day-options label{display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border:1px solid #e5eaf0;border-radius:7px;background:#fff;color:#596675;font-size:10px;cursor:pointer}
-.subject-day-options input{accent-color:#5577a6}
-.subject-schedule-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px 0}
-.subject-schedule-note{color:#7e8997;font-size:10px;line-height:1.45}
-@media(max-width:650px){.subject-schedule-grid{grid-template-columns:1fr;padding:0 12px}.subject-schedule-actions{align-items:stretch;flex-direction:column;padding-left:12px;padding-right:12px}.subject-schedule-actions .primary{width:100%}}
 </style>
 </head>
 <body>
@@ -786,7 +772,7 @@ button.schedule-event.schedule-event.meeting-entry small{
 const PLANER_STORAGE_KEYS=[
  'moj-planer-school-years','moj-planer-active-year','moj-planer-schedule-regimes',
  'moj-planer-timetables','moj-planer-classes','moj-planer-class-cards',
- 'moj-planer-weekly-assignments','moj-planer-subject-schedule-settings','moj-planer-proto-lessons','moj-planer-calendar-entries','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-block-periods'
+ 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-block-periods'
 ];
 const EMBEDDED_PLANER_DATA=window.__MOJ_PLANER_EMBEDDED__||null;
 if(EMBEDDED_PLANER_DATA&&EMBEDDED_PLANER_DATA.storage&&EMBEDDED_PLANER_DATA.exportId){
@@ -1729,37 +1715,7 @@ const notionScheduleSlots2026_27 = {"40b951ddea09801481e3d8d198206283":{"day":4,
 let activeUnitFilter='all', subjectUnitVisibleCount=50, subjectUnitSearch='';
 let selectedUnitIds=new Set(),unitDragActive=false,unitDragStartId=null,unitDragMoved=false,suppressUnitRowClick=false;
 
-let subjectScheduleSettingsStore={};try{subjectScheduleSettingsStore=JSON.parse(localStorage.getItem('moj-planer-subject-schedule-settings')||'{}')||{}}catch{subjectScheduleSettingsStore={}}
-let subjectScheduleSettings=subjectScheduleSettingsStore[schoolYear.label]||{};
-const subjectScheduleDayNames=['Понедељак','Уторак','Среда','Четвртак','Петак'];
-function getSubjectScheduleSetting(subjectId){return subjectScheduleSettings[subjectId]||null;}
-function saveSubjectScheduleSettings(){
- const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
- const next={};
- ['parni','neparni'].forEach(parity=>{
-  next[parity]={};
-  ['theory','practice'].forEach(mode=>{
-   next[parity][mode]=Array.from(document.querySelectorAll('[data-subject-day][data-parity="'+parity+'"][data-mode="'+mode+'"]:checked')).map(input=>Number(input.value)).filter(day=>Number.isInteger(day)&&day>=0&&day<=4);
-  });
- });
- subjectScheduleSettings[subject.id]=next;
- subjectScheduleSettingsStore[schoolYear.label]=subjectScheduleSettings;
- localStorage.setItem('moj-planer-subject-schedule-settings',JSON.stringify(subjectScheduleSettingsStore));
- curriculumScheduleIndexCache=null;
- renderSubjectDetail();
- const note=document.getElementById('subjectScheduleSaved');if(note)note.textContent='Podešavanje termina je sačuvano.';
-}
-function renderSubjectScheduleSettings(subject){
- const saved=getSubjectScheduleSetting(subject.id);
- const cards=scheduleClasses.filter(card=>curriculumClassKey(card.group)===curriculumClassKey(subject.className)&&curriculumSubjectKey(card.subject)===curriculumSubjectKey(subject.name));
- const defaultDays=(parity,mode)=>{
-  const ids=new Set(cards.filter(card=>getCurriculumCardType(card)===mode).map(card=>card.id));
-  return [...new Set(weeklyAssignments.filter(item=>ids.has(item.classId)&&item.parity===parity).map(item=>Number(item.day)))];
- };
- const modes=[['theory','Предавања'],['practice','Вежбе']];
- const paritySections=[['parni','ПАРНИ РАСПОРЕД'],['neparni','НЕПАРНИ РАСПОРЕД']];
- return `<section class="panel subject-schedule-settings"><div class="panel-head"><div><div class="kicker">НЕДЕЉНИ ТЕРМИНИ</div><h2>Подешавање термина наставе</h2><p style="margin:6px 0 0;color:#788595;font-size:11px">Изабери дане посебно за предавања и вежбе. Можеш означити више дана.</p></div></div><div class="subject-schedule-grid">${paritySections.map(([parity,label])=>`<div class="subject-parity-card"><div class="subject-parity-title">${label}</div>${modes.map(([mode,modeLabel])=>{const selectedDays=Array.isArray(saved?.[parity]?.[mode])?saved[parity][mode]:defaultDays(parity,mode);return `<div class="subject-day-group"><b>${modeLabel}</b><div class="subject-day-options">${subjectScheduleDayNames.map((day,index)=>`<label><input type="checkbox" data-subject-day data-parity="${parity}" data-mode="${mode}" value="${index}" ${selectedDays.includes(index)?'checked':''}><span>${day}</span></label>`).join('')}</div></div>`;}).join('')}</div>`).join('')}</div><div class="subject-schedule-actions"><span id="subjectScheduleSaved" class="subject-schedule-note">${saved?'Изабрани термини су сачувани.':'Приказани су тренутни термини из распореда. По потреби их измени и сачувај.'}</span><button type="button" class="primary" onclick="saveSubjectScheduleSettings()">Сачувај термине</button></div></section>`;
-}
+let unitOverrides={};try{unitOverrides=JSON.parse(localStorage.getItem('moj-planer-unit-overrides')||'{}')||{}}catch{unitOverrides={}}
 let extraSubjectUnits={};try{extraSubjectUnits=JSON.parse(localStorage.getItem('moj-planer-extra-subject-units')||'{}')||{}}catch{extraSubjectUnits={}}
 function saveExtraSubjectUnits(){localStorage.setItem('moj-planer-extra-subject-units',JSON.stringify(extraSubjectUnits));}
 let unitSectionState={};try{unitSectionState=JSON.parse(localStorage.getItem('moj-planer-unit-sections')||'{}')||{}}catch{unitSectionState={}}
@@ -1913,10 +1869,10 @@ function getCurriculumScheduleIndex(){
      const trackCards=cards.filter(card=>getCurriculumCardType(card)===mode);
      const trackRows=groupRows.filter(row=>{
       let rowMode=curriculumRowType(row);
-      // If the lesson type is blank but the timetable has separate lecture
-      // and exercise tracks, infer the track from the group: whole class = lecture,
-      // subgroup = practice. The date engine must not depend on the type dropdown.
-      if(rowMode==="other"&&modes.includes('theory')&&modes.includes('practice')){
+      // Statika II-3 type labels may be deliberately cleared by the teacher.
+      // Its group still identifies the timetable track: whole class = lecture,
+      // subgroup = practice. This keeps date matching independent of the dropdown.
+      if(rowMode==="other"&&subject.id==="statika-2-3"){
        rowMode=curriculumGroupKey(row.group)==="all"?"theory":"practice";
       }
       return rowMode===mode||(rowMode==="other"&&mode===modes[0]);
@@ -1937,25 +1893,24 @@ function getCurriculumScheduleIndex(){
      if(dayIndex<5&&schoolDayInfo(date).type==="working"){
       const regime=getScheduleRegime(date);
       if(regime){
-       const subjectSetting=getSubjectScheduleSetting(subject.id);
-        const configuredDays=subjectSetting&&Array.isArray(subjectSetting[regime.parity]?.[track.mode])?subjectSetting[regime.parity][track.mode]:null;
-        const parityAssignments=assignments.filter(item=>item.parity===regime.parity);
-        let dayAssignments;
-        if(configuredDays!==null){
-         if(!configuredDays.includes(dayIndex))continue;
-         dayAssignments=parityAssignments.filter(item=>item.day===dayIndex);
-         if(!dayAssignments.length&&parityAssignments.length)dayAssignments=[parityAssignments[0]];
-        }else{
-         dayAssignments=parityAssignments.filter(item=>item.day===dayIndex);
+       for(const assignment of assignments){
+        if(assignment.parity!==regime.parity)continue;
+        // Statika II-3 follows the teacher's confirmed parity timetable:
+        // odd: lecture Tue / exercise Thu; even: exercise Wed / lecture Fri.
+        // The period still comes from the saved timetable assignment.
+        let expectedDay=assignment.day;
+        if(isStatikaII3){
+         if(regime.parity==="neparni")expectedDay=track.mode==="theory"?1:track.mode==="practice"?3:assignment.day;
+         else if(regime.parity==="parni")expectedDay=track.mode==="theory"?4:track.mode==="practice"?2:assignment.day;
         }
-        for(const dayAssignment of dayAssignments){
-         const period=timetablePeriods.find(p=>p.id===dayAssignment.periodId);
-         if(!period)continue;
-         const occurrence={date,assignmentId:dayAssignment.id,start:period.start,periodId:dayAssignment.periodId};
-         originalOccurrences.push(occurrence);
-         const card=getClassCard(dayAssignment.classId);
-         if(!isClassOnBlockDate(date,card?.group,card?.groupName))occurrences.push(occurrence);
-        }
+        if(expectedDay!==dayIndex)continue;
+        const period=timetablePeriods.find(p=>p.id===assignment.periodId);
+        if(!period)continue;
+        const occurrence={date,assignmentId:assignment.id,start:period.start,periodId:assignment.periodId};
+        originalOccurrences.push(occurrence);
+        const card=getClassCard(assignment.classId);
+        if(!isClassOnBlockDate(date,card?.group,card?.groupName))occurrences.push(occurrence);
+       }
       }
      }
      current=plus(current,1);
@@ -2538,7 +2493,6 @@ function renderSubjectDetail(){
  document.getElementById('mainContent').innerHTML=`<div class="content">
  <div class="subject-detail-head"><button class="subject-back" onclick="backToSubjects()" title="Назад на предмете">‹</button><div class="subject-mark" style="background:${s.background};color:${s.color};width:40px;height:40px">${s.icon}</div><div class="subject-detail-title"><div class="eyebrow">ПРЕДМЕТ · ОДЕЉЕЊЕ ${s.className}</div><h1>${esc(s.name)}</h1><p>${s.hours} часова годишње · школска година 2026/27</p></div></div>
  <div class="unit-status-grid"><div class="unit-status-card done"><span>ОДРЖАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${held}</b><small>Преузето из Notion-а</small></div><div class="unit-status-card planned"><span>ПЛАНИРАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${planned}</b><small>Према плану наставе</small></div><div class="unit-status-card other"><span>ОСТАЛИ СТАТУСИ</span><b>${other}</b><small>Померање, отказано и без статуса</small></div></div>
- ${renderSubjectScheduleSettings(s)}
  <section class="panel sequence-shift-panel"><div class="sequence-shift-heading"><div><div class="kicker">ИЗМЕНА РЕДОСЛЕДА НАСТАВЕ</div></div></div><div class="sequence-shift-controls"><label><select id="sequenceShiftUnit">${rows.slice().sort((a,b)=>(a.order??9999)-(b.order??9999)).map(row=>{const u=mergedUnit(row);return '<option value="'+esc(row.id)+'">'+esc((row.order??'')+'. '+u.title+(u.group?' · '+u.group:''))+'</option>';}).join('')}</select></label><label><span>Нови датум</span><input id="sequenceShiftDate" type="date" lang="sr-Latn"></label><button class="primary" onclick="previewSequenceShift()">Помери план</button></div><div class="sequence-shift-note">Померају се само наредне јединице истог типа часа и исте групе. Остали типови часова и групе остају непромењени.</div></section>
  <section class="panel subject-units-panel"><div class="panel-head"><div><div class="kicker">ЕВИДЕНЦИЈА НАСТАВЕ</div><h2>Наставне јединице <span class="unit-total-badge">${currentRows.length}</span></h2></div><span class="subject-class">${s.className}</span></div>
  <div class="unit-table-controls"><label class="unit-search"><span>⌕</span><input id="subjectUnitSearch" type="search" placeholder="Претражи наставне јединице..." value="${esc(subjectUnitSearch)}" oninput="filterSubjectUnits(this.value)"></label><div class="unit-filter-tabs" id="unitFilterTabs"></div></div><div class="unit-bulk-edit-actions"><button type="button" class="unit-clear-title-button" onclick="clearSubjectUnitTitles()">Обриши све наслове лекција</button><button type="button" class="unit-clear-order-button" onclick="clearSubjectUnitOrders()">Обриши све редне бројеве</button><button type="button" class="unit-clear-type-button" onclick="clearSubjectUnitTypes()">Обриши тип часа</button><button type="button" class="unit-fill-series-button" onclick="fillSubjectOrderSeries()">Настави нумерацију по примеру</button><button type="button" class="unit-auto-date-button" onclick="toggleAutoDatePanel()">Попуни датуме</button><button type="button" class="unit-add-card" onclick="toggleAddSubjectUnits()"><span class="unit-add-icon">＋</span><span><b>Додај час</b><small>Додај нове редове</small></span></button></div><div class="unit-add-panel" id="addSubjectUnitsPanel" hidden><label for="newSubjectUnitCount">Колико часова желиш да додаш?</label><input id="newSubjectUnitCount" type="number" min="1" max="50" step="1" value="1" onkeydown="if(event.key==='Enter')addSubjectUnits()"><button type="button" class="primary" onclick="addSubjectUnits()">Додај часове</button></div><div class="unit-auto-date-panel" id="unitAutoDatePanel" hidden><div class="unit-auto-date-description"><b>Аутоматско попуњавање датума</b><span>Датуми се поново рачунају из парног/непарног распореда, радних дана и школског календара. Биће замењени и сви ручно унети датуми.</span></div><label for="unitAutoDateMonth">Месец</label><select id="unitAutoDateMonth"><option value="2026-09">септембар 2026.</option><option value="2026-10">октобар 2026.</option><option value="2026-11">новембар 2026.</option><option value="2026-12" selected>децембар 2026.</option><option value="2027-01">јануар 2027.</option><option value="2027-02">фебруар 2027.</option><option value="2027-03">март 2027.</option><option value="2027-04">април 2027.</option><option value="2027-05">мај 2027.</option><option value="2027-06">јун 2027.</option></select><button type="button" class="primary" onclick="autoFillSubjectDates('month')">Попуни изабрани месец</button><button type="button" class="unit-auto-date-year" onclick="autoFillSubjectDates('year')">Попуни целу школску годину</button></div><div class="unit-selection-help">Кликни на ред или превуци мишем преко више редова да их селектујеш. За појединачно уређивање кликни на назив наставне јединице.</div>
@@ -2610,44 +2564,21 @@ function timetableOccurrencesForDay(d){
  if(schoolDayInfo(dateKey).type!=='working')return [];
  const regime=getScheduleRegime(dateKey);if(!regime)return [];
  const weekday=(day.getDay()+6)%7;
- const parityAssignments=weeklyAssignments.filter(a=>a.parity===regime.parity);
- const classIds=[...new Set(parityAssignments.map(a=>a.classId))];
- const events=[];
- for(const classId of classIds){
-  const c=getClassCard(classId);if(!c)continue;
-  const candidates=parityAssignments.filter(a=>a.classId===classId);
-  const subject=notionSubjects2026_27.find(item=>
-   curriculumClassKey(item.className)===curriculumClassKey(c.group)&&
-   curriculumSubjectKey(item.name)===curriculumSubjectKey(c.subject)
-  );
-  const setting=subject?getSubjectScheduleSetting(subject.id):null;
-  const mode=getCurriculumCardType(c);
-  const configuredDays=setting&&Array.isArray(setting[regime.parity]?.[mode])?setting[regime.parity][mode]:null;
-  let dayAssignments;
-  if(configuredDays!==null){
-   if(!configuredDays.includes(weekday))continue;
-   dayAssignments=candidates.filter(a=>a.day===weekday);
-   if(!dayAssignments.length&&candidates.length)dayAssignments=[candidates[0]];
-  }else{
-   dayAssignments=candidates.filter(a=>a.day===weekday);
-  }
-  for(const a of dayAssignments){
-   const p=timetablePeriods.find(x=>x.id===a.periodId);
-   if(!p||isClassOnBlockDate(dateKey,c.group,c.groupName))continue;
-   const curriculumUnits=getCurriculumUnitsForOccurrence(a.id,dateKey,a.periodId);
-   const curriculumTitle=curriculumUnits.map(u=>u.title).filter(Boolean).join(' · ');
-   events.push({
-    id:'generated-'+a.id+'-'+dateKey,generated:true,assignmentId:a.id,date:dateKey,
-    start:p.start,end:minutesToTime(timeToMinutes(p.start)+p.duration),
-    subject:c.subject,group:c.group,title:curriculumTitle||c.lessonType||'Predavanje',
-    curriculumTitle,curriculumUnits,lessonType:c.lessonType||'Predavanje',
-    room:(regime.parity==='parni'?(c.roomParni||c.room||''):(c.roomNeparni||c.room||'')),color:c.color,background:c.background,parity:regime.parity,
-    regimeName:regime.name,status:'Planiran'
-   });
-  }
- }
- return events.sort((a,b)=>a.start.localeCompare(b.start));
+ return weeklyAssignments.filter(a=>a.parity===regime.parity&&a.day===weekday).map(a=>{
+  const c=getClassCard(a.classId),p=timetablePeriods.find(x=>x.id===a.periodId);if(!c||!p||isClassOnBlockDate(dateKey,c.group,c.groupName))return null;
+  const curriculumUnits=getCurriculumUnitsForOccurrence(a.id,dateKey,a.periodId);
+  const curriculumTitle=curriculumUnits.map(u=>u.title).filter(Boolean).join(' · ');
+  return {
+   id:'generated-'+a.id+'-'+dateKey,generated:true,assignmentId:a.id,date:dateKey,
+   start:p.start,end:minutesToTime(timeToMinutes(p.start)+p.duration),
+   subject:c.subject,group:c.group,title:curriculumTitle||c.lessonType||'Predavanje',
+   curriculumTitle,curriculumUnits,lessonType:c.lessonType||'Predavanje',
+   room:(regime.parity==='parni'?(c.roomParni||c.room||''):(c.roomNeparni||c.room||'')),color:c.color,background:c.background,parity:regime.parity,
+   regimeName:regime.name,status:'Planiran'
+  };
+ }).filter(Boolean).sort((a,b)=>a.start.localeCompare(b.start));
 }
+
 function calendarDayLessons(d){
  const dateKey=typeof d==='string'?d:key(d);
  const generated=timetableOccurrencesForDay(d);
