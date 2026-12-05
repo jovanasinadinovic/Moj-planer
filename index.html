@@ -186,6 +186,24 @@
 .unit-status-select:focus{box-shadow:0 0 0 2px #9db7d344}
 
 
+/* Editable lesson title/order and color-coded lesson type controls */
+.unit-bulk-edit-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.unit-bulk-edit-actions button{border:1px solid #dce3eb;border-radius:8px;background:#fff;padding:9px 12px;color:#657386;font:600 11px Manrope;cursor:pointer}
+.unit-bulk-edit-actions button:hover{background:#f7f9fb;border-color:#b9c7d6}
+.unit-clear-title-button{color:#9a6258!important}
+.unit-clear-order-button{color:#627b9a!important}
+.unit-order-input{width:42px;max-width:100%;height:28px;border:1px solid #e2e7ed;border-radius:6px;background:#fff;color:#718096;text-align:center;font:600 11px Manrope;padding:2px;appearance:textfield}
+.unit-order-input::-webkit-inner-spin-button,.unit-order-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.unit-order-input:focus{outline:2px solid #9db7d344;border-color:#9db7d3}
+.unit-type-select{appearance:none;border:0;border-radius:7px;padding:7px 22px 7px 10px;min-width:108px;max-width:140px;cursor:pointer;font:700 10px Manrope;outline:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 10px) 50%,calc(100% - 6px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
+.unit-type-select.lecture{background-color:#e8f0f8;color:#557ba6}
+.unit-type-select.practice{background-color:#e6f1e9;color:#527f63}
+.unit-type-select.test{background-color:#fbefdf;color:#a4773e}
+.unit-type-select.revision{background-color:#f0eafa;color:#8065a5}
+.unit-type-select:focus{box-shadow:0 0 0 2px #9db7d344}
+.unit-title-inline.is-empty:before{content:"Унеси назив лекције";color:#aab3bf;font-weight:500;font-style:italic}
+.unit-title-inline.is-empty{display:inline-block;min-width:190px;min-height:20px}
+
 /* Curriculum units linked to timetable events */
 .scheduled-curriculum-list{display:flex;flex-direction:column;gap:6px;margin:16px 0;padding:13px;border:1px solid #edf0f3;border-radius:9px;background:#fbfcfd}
 .scheduled-curriculum-list>b{display:block;color:#647386;font-size:10px;margin-bottom:3px}
@@ -1998,15 +2016,43 @@ function changeUnitStatus(id,status){
  saveUnitOverrides();
  renderSubjectDetail();
 }
+function changeUnitOrder(id,value){
+ const found=findUnit(id);if(!found)return;
+ const raw=String(value??'').trim();
+ const next={...(unitOverrides[id]||{})};
+ if(raw==='')next.order='';
+ else if(/^\\d+$/.test(raw))next.order=Number(raw);
+ else return;
+ unitOverrides[id]=next;saveUnitOverrides();
+}
+function changeUnitType(id,value){
+ const found=findUnit(id);if(!found)return;
+ unitOverrides[id]={...(unitOverrides[id]||{}),type:value||''};
+ saveUnitOverrides();renderSubjectDetail();
+}
+function clearSubjectUnitTitles(){
+ const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
+ const rows=notionLessonRows2026_27[subject.notionSubject]||[];
+ if(!confirm('Obrisati samo nazive svih nastavnih jedinica u predmetu „'+subject.name+'“? Datumi, tipovi časova, grupe, moduli, statusi i ostali podaci ostaju sačuvani.'))return;
+ rows.forEach(row=>unitOverrides[row.id]={...(unitOverrides[row.id]||{}),title:''});
+ saveUnitOverrides();renderSubjectDetail();
+}
+function clearSubjectUnitOrders(){
+ const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
+ const rows=notionLessonRows2026_27[subject.notionSubject]||[];
+ if(!confirm('Obrisati samo редне бројеве свих наставних јединица у предмету „'+subject.name+'“? Сви остали подаци остају сачувани.'))return;
+ rows.forEach(row=>unitOverrides[row.id]={...(unitOverrides[row.id]||{}),order:''});
+ saveUnitOverrides();renderSubjectDetail();
+}
 function saveInlineUnitTitle(id,element){
  const found=findUnit(id);if(!found||!element)return;
  const title=(element.textContent||'').replace(/\s+/g,' ').trim();
  const original=element.dataset.original||'';
- if(!title){element.textContent=original;return;}
  if(title===original)return;
  unitOverrides[id]={...(unitOverrides[id]||{}),title};
  saveUnitOverrides();
  element.dataset.original=title;
+ element.setAttribute('data-empty',title?'false':'true');
 }
 function handleInlineUnitTitleKey(event){
  if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}
@@ -2017,7 +2063,7 @@ function saveLessonPage(){
  if(!found){alert("Наставна јединица није пронађена.");return;}
  const value=id=>document.getElementById(id)?.value??"";
  const title=value("unitEditTitle").trim();
- if(!title){alert("Унеси назив наставне јединице.");document.getElementById("unitEditTitle")?.focus();return;}
+ 
  const rawDate=value("unitEditDate").trim();
  const validDate=rawDate&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(rawDate);
  const timetableDate=getCurriculumDateForLesson(selectedUnitId);
@@ -2063,7 +2109,7 @@ function renderLessonPage(){
  const found=findUnit(selectedUnitId);if(!found){closeLessonPage();return;}
  const x=found.row,s=notionSubjects2026_27.find(z=>z.notionSubject===found.subject);
  const statusOptions=['Одржано','Планирано','Померање','Отказано',''];
- const typeOptions=['Теорија','Вежбе','Провера','Систематизација','Практична','Блок','Комбиновано',''];
+ const typeOptions=['Предавање','Вежбе','Провера','Систематизација',''];
  const option=(list,current)=>list.map(v=>`<option value="${esc(v)}" ${v===current?'selected':''}>${v||'Није изабрано'}</option>`).join('');
  const date=x.date||'';
  document.getElementById('mainContent').innerHTML=`<div class="content unit-page-content">
@@ -2073,7 +2119,7 @@ function renderLessonPage(){
  <label class="unit-editor-field unit-editor-wide"><span>Назив наставне јединице</span><input id="unitEditTitle" type="text" value="${esc(x.title)}" placeholder="Унеси назив лекције"></label>
  <label class="unit-editor-field"><span>Датум</span><input id="unitEditDate" type="date" lang="sr-Latn" value="${esc(date)}"></label>
  <label class="unit-editor-field"><span>Статус</span><select id="unitEditStatus">${option(statusOptions,x.status||'')}</select></label>
- <label class="unit-editor-field"><span>Тип часа</span><input id="unitEditType" type="text" value="${esc(x.type||'')}" placeholder="Теорија, вежбе, провера..."></label>
+ <label class="unit-editor-field"><span>Тип часа</span><select id="unitEditType">${option(['Предавање','Вежбе','Провера','Систематизација'],x.type||'')}</select></label>
  <label class="unit-editor-field"><span>Група</span><input id="unitEditGroup" type="text" value="${esc(x.group||'')}" placeholder="Цело одељење / 1. група / 2. група"></label>
  <label class="unit-editor-field unit-editor-wide"><span>Модул</span><input id="unitEditModule" type="text" value="${esc(x.module||'')}" placeholder="Назив модула"></label>
  <label class="unit-editor-field unit-editor-wide"><span>Напомена и припрема за час</span><textarea id="unitEditNotes" rows="5" placeholder="Dodaj beleške, pripremu, zadatke ili materijale...">${esc(x.notes||'')}</textarea></label>
@@ -2131,7 +2177,7 @@ function renderSubjectDetail(){
  <div class="unit-status-grid"><div class="unit-status-card done"><span>ОДРЖАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${held}</b><small>Преузето из Notion-а</small></div><div class="unit-status-card planned"><span>ПЛАНИРАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${planned}</b><small>Према плану наставе</small></div><div class="unit-status-card other"><span>ОСТАЛИ СТАТУСИ</span><b>${other}</b><small>Померање, отказано и без статуса</small></div></div>
  <section class="panel sequence-shift-panel"><div class="sequence-shift-heading"><div><div class="kicker">ИЗМЕНА РЕДОСЛЕДА НАСТАВЕ</div></div></div><div class="sequence-shift-controls"><label><select id="sequenceShiftUnit">${rows.slice().sort((a,b)=>(a.order??9999)-(b.order??9999)).map(row=>{const u=mergedUnit(row);return '<option value="'+esc(row.id)+'">'+esc((row.order??'')+'. '+u.title+(u.group?' · '+u.group:''))+'</option>';}).join('')}</select></label><label><span>Нови датум</span><input id="sequenceShiftDate" type="date" lang="sr-Latn"></label><button class="primary" onclick="previewSequenceShift()">Помери план</button></div><div class="sequence-shift-note">Померају се само наредне јединице истог типа часа и исте групе. Остали типови часова и групе остају непромењени.</div></section>
  <section class="panel subject-units-panel"><div class="panel-head"><div><div class="kicker">ЕВИДЕНЦИЈА НАСТАВЕ</div><h2>Наставне јединице <span class="unit-total-badge">${rows.length}</span></h2></div><span class="subject-class">${s.className}</span></div>
- <div class="unit-table-controls"><label class="unit-search"><span>⌕</span><input id="subjectUnitSearch" type="search" placeholder="Претражи наставне јединице..." value="${esc(subjectUnitSearch)}" oninput="filterSubjectUnits(this.value)"></label><div class="unit-filter-tabs" id="unitFilterTabs"></div></div><div class="unit-selection-help">Кликни на ред или превуци мишем преко више редова да их селектујеш. За појединачно уређивање кликни на назив наставне јединице.</div>
+ <div class="unit-table-controls"><label class="unit-search"><span>⌕</span><input id="subjectUnitSearch" type="search" placeholder="Претражи наставне јединице..." value="${esc(subjectUnitSearch)}" oninput="filterSubjectUnits(this.value)"></label><div class="unit-filter-tabs" id="unitFilterTabs"></div></div><div class="unit-bulk-edit-actions"><button type="button" class="unit-clear-title-button" onclick="clearSubjectUnitTitles()">Обриши све наслове лекција</button><button type="button" class="unit-clear-order-button" onclick="clearSubjectUnitOrders()">Обриши све редне бројеве</button></div><div class="unit-selection-help">Кликни на ред или превуци мишем преко више редова да их селектујеш. За појединачно уређивање кликни на назив наставне јединице.</div>
  <div id="subjectUnitTable"></div>
  </section>
  <div class="notion-source-note">Приказују се наставне јединице из школске 2026/27. године. Претрага и филтери раде унутар овог предмета, а подаци остају ускладиштени у самом планеру.</div>
@@ -2165,7 +2211,11 @@ function renderSubjectUnitTable(){
    const currentStatus=x.status||'';
    const statusOptions=['Планирано','Одржано','Померање','Отказано',''];
    const statusSelect=statusOptions.map(v=>`<option value="${esc(v)}" ${v===currentStatus?'selected':''}>${v||'Без статуса'}</option>`).join('');
-   return `<tr data-unit-id="${x.id}" class="unit-row-clickable ${selectedUnitIds.has(x.id)?'unit-selected':''} ${highlightedUnitId===x.id?'unit-highlighted':''}" style="--subject-accent:${s.color};--subject-tint:${s.background}" tabindex="0" aria-label="Selektuj nastavnu jedinicu: ${esc(x.title)}" onpointerdown="beginUnitDrag(event,'${x.id}')" onpointerenter="extendUnitDrag('${x.id}')" onclick="handleUnitRowClick(event,'${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleUnitSelection('${x.id}')}"><td class="unit-number">${selectedUnitIds.has(x.id)?'✓':n}</td><td class="unit-date"><div class="unit-date-control"><input class="unit-date-text" type="text" readonly value="${esc(date?formatDateShort(date):'')}" placeholder="dd.mm.gggg." aria-label="Klikni za promenu datuma nastavne jedinice" title="Klikni da izabereš datum" onclick="event.stopPropagation();showUnitCalendar(this,'${x.id}','${esc(date||'')}')"></div></td><td class="unit-title-cell"><div class="unit-title-inline-wrap"><b class="unit-title-inline" contenteditable="true" spellcheck="false" role="textbox" aria-label="Измени назив наставне јединице" data-original="${esc(x.title)}" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()" onkeydown="handleInlineUnitTitleKey(event)" onblur="saveInlineUnitTitle('${x.id}',this)">${esc(x.title)}</b><button class="unit-open-card" onclick="event.stopPropagation();openLessonPage('${x.id}')">OPEN</button><button class="unit-hide-row" title="Ukloni iz mojih nastavnih jedinica" aria-label="Ukloni nastavnu jedinicu" onclick="event.stopPropagation();hideSubjectUnit('${x.id}')">×</button></div></td><td>${x.type?esc(x.type):'—'}</td><td>${x.group?esc(x.group):'—'}</td><td><select class="unit-status-select ${g.css}" aria-label="Промени статус наставне јединице" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="changeUnitStatus('${x.id}',this.value)">${statusSelect}</select></td></tr>`;
+   const typeOptions=['Предавање','Вежбе','Провера','Систематизација'];
+   const typeClass=({'Предавање':'lecture','Теорија':'lecture','Вежбе':'practice','Провера':'test','Систематизација':'revision'})[x.type]||'';
+   const typeSelect=`<select class="unit-type-select ${typeClass}" aria-label="Тип часа" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="changeUnitType('${x.id}',this.value)"><option value="">Изабери тип</option>${typeOptions.map(v=>`<option value="${v}" ${x.type===v?'selected':''}>${v}</option>`).join('')}</select>`;
+   const orderValue=x.order===undefined||x.order===null?'':String(x.order);
+   return `<tr data-unit-id="${x.id}" class="unit-row-clickable ${selectedUnitIds.has(x.id)?'unit-selected':''} ${highlightedUnitId===x.id?'unit-highlighted':''}" style="--subject-accent:${s.color};--subject-tint:${s.background}" tabindex="0" aria-label="Selektuj nastavnu jedinicu: ${esc(x.title)}" onpointerdown="beginUnitDrag(event,'${x.id}')" onpointerenter="extendUnitDrag('${x.id}')" onclick="handleUnitRowClick(event,'${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleUnitSelection('${x.id}')}"><td class="unit-number"><input class="unit-order-input" type="number" min="1" step="1" value="${esc(orderValue)}" placeholder="—" aria-label="Редни број часа" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="changeUnitOrder('${x.id}',this.value)" onblur="changeUnitOrder('${x.id}',this.value)"></td><td class="unit-date"><div class="unit-date-control"><input class="unit-date-text" type="text" readonly value="${esc(date?formatDateShort(date):'')}" placeholder="dd.mm.gggg." aria-label="Klikni za promenu datuma nastavne jedinice" title="Klikni da izabereš datum" onclick="event.stopPropagation();showUnitCalendar(this,'${x.id}','${esc(date||'')}')"></div></td><td class="unit-title-cell"><div class="unit-title-inline-wrap"><b class="unit-title-inline ${x.title?'':'is-empty'}" contenteditable="true" spellcheck="false" role="textbox" aria-label="Измени назив наставне јединице" data-original="${esc(x.title||'')}" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()" onkeydown="handleInlineUnitTitleKey(event)" onblur="saveInlineUnitTitle('${x.id}',this)">${esc(x.title||'')}</b><button class="unit-open-card" onclick="event.stopPropagation();openLessonPage('${x.id}')">OPEN</button><button class="unit-hide-row" title="Ukloni iz mojih nastavnih jedinica" aria-label="Ukloni nastavnu jedinicu" onclick="event.stopPropagation();hideSubjectUnit('${x.id}')">×</button></div></td><td>${typeSelect}</td><td>${x.group?esc(x.group):'—'}</td><td><select class="unit-status-select ${g.css}" aria-label="Промени статус наставне јединице" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="changeUnitStatus('${x.id}',this.value)">${statusSelect}</select></td></tr>`;
   }).join('');
   return `<section class="unit-status-section"><button class="unit-section-heading ${g.css}" aria-expanded="${open}" onclick="toggleUnitSectionOpen('${selectedSubjectId}','${g.key}')"><span class="unit-section-chevron ${open?'open':''}">›</span><span class="unit-section-label">${g.label}</span><span class="unit-section-count">${rows.length}</span><span class="unit-section-hint">${open?'Сакриј':'Прикажи'}</span></button>${open?`<div class="unit-table-meta">Укупно ${rows.length} јединица</div>${sectionBulkBar}<div class="unit-table-scroll"><table class="unit-table"><thead><tr><th>Бр.</th><th>Датум</th><th>Наставна јединица</th><th>Тип часа</th><th>Група</th><th>Статус</th></tr></thead><tbody>${rowHtml}</tbody></table></div>`:''}</section>`;
  };
