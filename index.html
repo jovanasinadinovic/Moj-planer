@@ -1819,15 +1819,16 @@ function curriculumGroupKey(value){
 }
 function getCurriculumCardType(card){
  const n=curriculumNormalize(card&&card.lessonType);
- if(n.includes("predavanje"))return "theory";
- if(n.includes("vezbe"))return "practice";
+ // Treat both labels used in the timetable and lesson register as the same lecture track.
+ if(n.includes("predavanje")||n.includes("teorija"))return "theory";
+ if(n.includes("vezbe")||n.includes("provera")||n.includes("sistematizacija")||n.includes("prakticna"))return "practice";
  return "other";
 }
 function curriculumRowType(row){
  const n=curriculumNormalize(row&&row.type);
- if(n.includes("teorija"))return "theory";
- if(n.includes("vezbe"))return "practice";
- if(n.includes("provera")||n.includes("sistematizacija"))return "practice";
+ // Lesson-register rows may call the lecture type either „Теорија“ or „Предавање“.
+ if(n.includes("teorija")||n.includes("predavanje"))return "theory";
+ if(n.includes("vezbe")||n.includes("provera")||n.includes("sistematizacija")||n.includes("prakticna"))return "practice";
  return "other";
 }
 function getCurriculumScheduleIndex(){
