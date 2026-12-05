@@ -2962,15 +2962,15 @@ function auditDashboardConnections(){
      ' · '+parity+' · '+(dayNames[Number(a.day)]||('дан '+a.day))+
      ' · '+a.periodId+' час: '+count+' термина';
    });
-   assignmentDetail='\\nСирових недељних задужења: '+rawAssignments.length+
+   assignmentDetail='\nСирових недељних задужења: '+rawAssignments.length+
     ' · Јединствених задужења: '+uniqueAssignments.length+
     ' · Дупликата уклоњено: '+(rawAssignments.length-uniqueAssignments.length)+
-    (detail.length?'\\nРасподела 95 термина:\\n'+detail.join('\\n'):'\\nНема препознатих задужења.');
+    (detail.length?'\nРасподела '+slots.length+' термина:\n'+detail.join('\n'):'\nНема препознатих задужења.');
   }
   return subject.className+' · '+subject.name+
-   '\\nФонд: '+subject.hours+' · Dashboard: '+slots.length+
+   '\nФонд: '+subject.hours+' · Dashboard: '+slots.length+
    ' · Евиденција: '+rows.length+' · Повезано: '+mapped+
-   ' · Разлика фонда: '+(delta>0?'+':'')+delta+'\\nСтатус: '+state+assignmentDetail;
+   ' · Разлика фонда: '+(delta>0?'+':'')+delta+'\nСтатус: '+state+assignmentDetail;
  });
  alert('ДЕТАЉНА ПРОВЕРА ПОВЕЗИВАЊА\n\n'+
   (syncReport?
