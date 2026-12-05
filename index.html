@@ -1048,48 +1048,23 @@ function previewSequenceShift(){
  if(targetIndex===currentIndex){alert('Izabrani datum je već datum ove nastavne jedinice. Nema potrebe za pomeranjem.');return;}
  const currentDate=found.row.date||selectedMeta.occurrences[currentIndex]?.date||'';
  if(!currentDate){alert('Nedostaje trenutni datum početne nastavne jedinice.');return;}
- const subjectRows=notionLessonRows2026_27[found.subject]||[];
- const tracks=[];
- subjectRows.forEach(row=>{
-  const meta=index.trackMetaByLessonId[row.id];
-  if(meta&&!tracks.includes(meta.trackRows))tracks.push(meta.trackRows);
- });
+ const trackRows=selectedMeta.trackRows||[];
+ if(!trackRows.some(row=>row.id===id)){alert('Izabrana nastavna jedinica nije pronađena u svom nastavnom nizu.');return;}
  const changes=[],affectedIds=new Set();
- for(const trackRows of tracks){
-  const selectedTrack=trackRows.some(row=>row.id===id);
-  let startRow;
-  if(selectedTrack){
-   startRow=trackRows.find(row=>row.id===id);
-  }else{
-   startRow=trackRows.map(row=>({row,unit:findUnit(row.id)?.row}))
-    .filter(x=>x.unit?.date&&x.unit.date>=currentDate)
-    .sort((a,b)=>a.unit.date.localeCompare(b.unit.date)||(Number(a.row.order)||9999)-(Number(b.row.order)||9999))[0]?.row;
-  }
-  if(!startRow)continue;
-  const startMeta=index.trackMetaByLessonId[startRow.id];
-  if(!startMeta)continue;
-  const startIndex=startMeta.occurrenceIndex;
-  const newIndex=selectedTrack
-   ? targetIndex
-   : startMeta.occurrences.findIndex((o,n)=>n>=startIndex&&o.date>=targetDate);
-  if(newIndex<0){
-   alert('Nema dovoljno budućih termina u jednoj od grupa da se pomeri ceo nastavni niz. Plan nije promenjen.');
-   return;
-  }
-  if(newIndex===startIndex)continue;
-  const offset=newIndex-(Number(startRow.order)-1);
-  const maxOrdinal=Math.max(...trackRows.map(row=>Number(row.order)||0));
-  if(newIndex+(maxOrdinal-Number(startRow.order))>=startMeta.occurrences.length){
-   alert('Nema dovoljno preostalih redovnih termina do kraja školske godine da se pomere sve naredne jedinice. Izaberi raniji datum. Plan nije promenjen.');
-   return;
-  }
-  const rowsToMove=trackRows.filter(row=>Number(row.order)>=Number(startRow.order));
-  const oldStartDate=findUnit(startRow.id)?.row.date||startMeta.occurrences[startIndex]?.date||'';
-  const newStartDate=startMeta.occurrences[newIndex]?.date||'';
-  const trackDeltaDays=oldStartDate&&newStartDate?Math.round((parse(newStartDate)-parse(oldStartDate))/86400000):0;
-  rowsToMove.forEach(row=>affectedIds.add(row.id));
-  changes.push({rows:rowsToMove,offset,deltaDays:trackDeltaDays});
+ const startRow=trackRows.find(row=>row.id===id);
+ const startIndex=selectedMeta.occurrenceIndex;
+ const offset=targetIndex-(Number(startRow.order)-1);
+ const maxOrdinal=Math.max(...trackRows.map(row=>Number(row.order)||0));
+ if(targetIndex+(maxOrdinal-Number(startRow.order))>=selectedMeta.occurrences.length){
+  alert('Nema dovoljno preostalih redovnih termina do kraja školske godine da se pomere sve naredne jedinice ovog tipa časa i grupe. Izaberi raniji datum. Plan nije promenjen.');
+  return;
  }
+ const rowsToMove=trackRows.filter(row=>Number(row.order)>=Number(startRow.order));
+ const oldStartDate=found.row.date||selectedMeta.occurrences[startIndex]?.date||'';
+ const newStartDate=selectedMeta.occurrences[targetIndex]?.date||'';
+ const trackDeltaDays=oldStartDate&&newStartDate?Math.round((parse(newStartDate)-parse(oldStartDate))/86400000):0;
+ rowsToMove.forEach(row=>affectedIds.add(row.id));
+ changes.push({rows:rowsToMove,offset,deltaDays:trackDeltaDays});
  if(!changes.length||!affectedIds.size){
   alert('Nisu pronađene naredne nastavne jedinice za pomeranje.');
   return;
@@ -1125,7 +1100,7 @@ function previewSequenceShift(){
   renderSubjectDetail();
   const message=document.createElement('div');
   message.className='sequence-shift-success';
-  message.textContent='Plan je pomeren. Promene su primenjene na sve naredne časove, tipove nastave i grupe ovog predmeta i odeljenja.';
+  message.textContent='Plan je pomeren. Promenjene su samo naredne jedinice istog tipa časa i iste grupe; ostali termini su ostali nepromenjeni.';
   document.querySelector('.sequence-shift-panel')?.appendChild(message);
  }catch(error){
   console.error('Pomeranje nastavnih jedinica nije uspelo.',error);
@@ -1285,7 +1260,7 @@ function renderSubjectDetail(){
  document.getElementById('mainContent').innerHTML=`<div class="content">
  <div class="subject-detail-head"><button class="subject-back" onclick="backToSubjects()" title="Назад на предмете">‹</button><div class="subject-mark" style="background:${s.background};color:${s.color};width:40px;height:40px">${s.icon}</div><div class="subject-detail-title"><div class="eyebrow">ПРЕДМЕТ · ОДЕЉЕЊЕ ${s.className}</div><h1>${esc(s.name)}</h1><p>${s.hours} часова годишње · школска година 2026/27</p></div></div>
  <div class="unit-status-grid"><div class="unit-status-card done"><span>ОДРЖАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${held}</b><small>Преузето из Notion-а</small></div><div class="unit-status-card planned"><span>ПЛАНИРАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${planned}</b><small>Према плану наставе</small></div><div class="unit-status-card other"><span>ОСТАЛИ СТАТУСИ</span><b>${other}</b><small>Померање, отказано и без статуса</small></div></div>
- <section class="panel sequence-shift-panel"><div class="sequence-shift-heading"><div><div class="kicker">ИЗМЕНА РЕДОСЛЕДА НАСТАВЕ</div></div></div><div class="sequence-shift-controls"><label><select id="sequenceShiftUnit">${rows.slice().sort((a,b)=>(a.order??9999)-(b.order??9999)).map(row=>{const u=mergedUnit(row);return '<option value="'+esc(row.id)+'">'+esc((row.order??'')+'. '+u.title+(u.group?' · '+u.group:''))+'</option>';}).join('')}</select></label><label><span>Нови датум</span><input id="sequenceShiftDate" type="date" lang="sr-Latn"></label><button class="primary" onclick="previewSequenceShift()">Помери план</button></div><div class="sequence-shift-note">Промена обухвата предавања, вежбе, провере и све групе. Остали предмети и одељења се не мењају.</div></section>
+ <section class="panel sequence-shift-panel"><div class="sequence-shift-heading"><div><div class="kicker">ИЗМЕНА РЕДОСЛЕДА НАСТАВЕ</div></div></div><div class="sequence-shift-controls"><label><select id="sequenceShiftUnit">${rows.slice().sort((a,b)=>(a.order??9999)-(b.order??9999)).map(row=>{const u=mergedUnit(row);return '<option value="'+esc(row.id)+'">'+esc((row.order??'')+'. '+u.title+(u.group?' · '+u.group:''))+'</option>';}).join('')}</select></label><label><span>Нови датум</span><input id="sequenceShiftDate" type="date" lang="sr-Latn"></label><button class="primary" onclick="previewSequenceShift()">Помери план</button></div><div class="sequence-shift-note">Померају се само наредне јединице истог типа часа и исте групе. Остали типови часова и групе остају непромењени.</div></section>
  <section class="panel subject-units-panel"><div class="panel-head"><div><div class="kicker">ЕВИДЕНЦИЈА НАСТАВЕ</div><h2>Наставне јединице <span class="unit-total-badge">${rows.length}</span></h2></div><span class="subject-class">${s.className}</span></div>
  <div class="unit-table-controls"><label class="unit-search"><span>⌕</span><input id="subjectUnitSearch" type="search" placeholder="Претражи наставне јединице..." value="${esc(subjectUnitSearch)}" oninput="filterSubjectUnits(this.value)"></label><div class="unit-filter-tabs" id="unitFilterTabs"></div></div><div class="unit-selection-help">Кликни на ред или превуци мишем преко више редова да их селектујеш. За појединачно уређивање кликни на назив наставне јединице.</div>
  <div id="subjectUnitTable"></div>
