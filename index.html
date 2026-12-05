@@ -2156,6 +2156,9 @@ function syncMissingDashboardDateSlotsForAllSubjects(){
  // v1-v3 importer. Any row with a title or a manual override is preserved.
  const removedBySubject={};
  for(const subjectName of Object.keys(extraSubjectUnits)){
+  const protectedSubject=notionSubjects2026_27.find(subject=>subject.notionSubject===subjectName&&
+   (subject.id==='osnove-1-7'||subject.id==='kultura-2-7'));
+  if(protectedSubject)continue;
   const rows=extraSubjectUnits[subjectName]||[];
   const kept=rows.filter(row=>{
    const override=unitOverrides[row.id]||{};
