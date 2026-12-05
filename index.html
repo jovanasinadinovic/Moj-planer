@@ -1339,7 +1339,7 @@ function timetableOccurrencesForDay(d){
  const weekday=(day.getDay()+6)%7;
  return weeklyAssignments.filter(a=>a.parity===regime.parity&&a.day===weekday).map(a=>{
   const c=getClassCard(a.classId),p=timetablePeriods.find(x=>x.id===a.periodId);if(!c||!p||isClassOnBlockDate(dateKey,c.group,c.groupName))return null;
-  const curriculumUnits=getCurriculumUnitsForOccurrence(a.id,dateKey);
+  const curriculumUnits=getCurriculumUnitsForOccurrence(a.id,dateKey,a.periodId);
   const curriculumTitle=curriculumUnits.map(u=>u.title).filter(Boolean).join(' · ');
   return {
    id:'generated-'+a.id+'-'+dateKey,generated:true,assignmentId:a.id,date:dateKey,
