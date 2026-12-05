@@ -2610,21 +2610,44 @@ function timetableOccurrencesForDay(d){
  if(schoolDayInfo(dateKey).type!=='working')return [];
  const regime=getScheduleRegime(dateKey);if(!regime)return [];
  const weekday=(day.getDay()+6)%7;
- return weeklyAssignments.filter(a=>a.parity===regime.parity&&a.day===weekday).map(a=>{
-  const c=getClassCard(a.classId),p=timetablePeriods.find(x=>x.id===a.periodId);if(!c||!p||isClassOnBlockDate(dateKey,c.group,c.groupName))return null;
-  const curriculumUnits=getCurriculumUnitsForOccurrence(a.id,dateKey,a.periodId);
-  const curriculumTitle=curriculumUnits.map(u=>u.title).filter(Boolean).join(' · ');
-  return {
-   id:'generated-'+a.id+'-'+dateKey,generated:true,assignmentId:a.id,date:dateKey,
-   start:p.start,end:minutesToTime(timeToMinutes(p.start)+p.duration),
-   subject:c.subject,group:c.group,title:curriculumTitle||c.lessonType||'Predavanje',
-   curriculumTitle,curriculumUnits,lessonType:c.lessonType||'Predavanje',
-   room:(regime.parity==='parni'?(c.roomParni||c.room||''):(c.roomNeparni||c.room||'')),color:c.color,background:c.background,parity:regime.parity,
-   regimeName:regime.name,status:'Planiran'
-  };
- }).filter(Boolean).sort((a,b)=>a.start.localeCompare(b.start));
+ const parityAssignments=weeklyAssignments.filter(a=>a.parity===regime.parity);
+ const classIds=[...new Set(parityAssignments.map(a=>a.classId))];
+ const events=[];
+ for(const classId of classIds){
+  const c=getClassCard(classId);if(!c)continue;
+  const candidates=parityAssignments.filter(a=>a.classId===classId);
+  const subject=notionSubjects2026_27.find(item=>
+   curriculumClassKey(item.className)===curriculumClassKey(c.group)&&
+   curriculumSubjectKey(item.name)===curriculumSubjectKey(c.subject)
+  );
+  const setting=subject?getSubjectScheduleSetting(subject.id):null;
+  const mode=getCurriculumCardType(c);
+  const configuredDays=setting&&Array.isArray(setting[regime.parity]?.[mode])?setting[regime.parity][mode]:null;
+  let dayAssignments;
+  if(configuredDays!==null){
+   if(!configuredDays.includes(weekday))continue;
+   dayAssignments=candidates.filter(a=>a.day===weekday);
+   if(!dayAssignments.length&&candidates.length)dayAssignments=[candidates[0]];
+  }else{
+   dayAssignments=candidates.filter(a=>a.day===weekday);
+  }
+  for(const a of dayAssignments){
+   const p=timetablePeriods.find(x=>x.id===a.periodId);
+   if(!p||isClassOnBlockDate(dateKey,c.group,c.groupName))continue;
+   const curriculumUnits=getCurriculumUnitsForOccurrence(a.id,dateKey,a.periodId);
+   const curriculumTitle=curriculumUnits.map(u=>u.title).filter(Boolean).join(' · ');
+   events.push({
+    id:'generated-'+a.id+'-'+dateKey,generated:true,assignmentId:a.id,date:dateKey,
+    start:p.start,end:minutesToTime(timeToMinutes(p.start)+p.duration),
+    subject:c.subject,group:c.group,title:curriculumTitle||c.lessonType||'Predavanje',
+    curriculumTitle,curriculumUnits,lessonType:c.lessonType||'Predavanje',
+    room:(regime.parity==='parni'?(c.roomParni||c.room||''):(c.roomNeparni||c.room||'')),color:c.color,background:c.background,parity:regime.parity,
+    regimeName:regime.name,status:'Planiran'
+   });
+  }
+ }
+ return events.sort((a,b)=>a.start.localeCompare(b.start));
 }
-
 function calendarDayLessons(d){
  const dateKey=typeof d==='string'?d:key(d);
  const generated=timetableOccurrencesForDay(d);
