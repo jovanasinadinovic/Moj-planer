@@ -2028,7 +2028,12 @@ function getCurriculumScheduleIndex(){
         const occurrence={date,assignmentId:assignment.id,start:period.start,periodId:assignment.periodId};
         originalOccurrences.push(occurrence);
         const card=getClassCard(assignment.classId);
-        if(!isClassOnBlockDate(date,card?.group,card?.groupName))occurrences.push(occurrence);
+        // Keep the two confirmed-complete registers unchanged. For every other
+        // subject, import every scheduled calendar date first, including dates
+        // overlapping block periods; the teacher can decide later which to remove.
+        if(subject.id==='osnove-1-7'||subject.id==='kultura-2-7'){
+         if(!isClassOnBlockDate(date,card?.group,card?.groupName))occurrences.push(occurrence);
+        }else occurrences.push(occurrence);
        }
       }
      }
@@ -2110,7 +2115,7 @@ function getCurriculumScheduleIndex(){
 // Add every missing regular Dashboard date slot to every scheduled subject.
 // Existing lesson titles, statuses, types and dates are kept; only absent calendar
 // slots receive a new blank row for the teacher to fill in.
-const DASHBOARD_DATE_SLOTS_SYNC_VERSION='dashboard-date-slots-all-subjects-v1';
+const DASHBOARD_DATE_SLOTS_SYNC_VERSION='dashboard-date-slots-all-subjects-v2';
 function syncMissingDashboardDateSlotsForAllSubjects(){
  if(localStorage.getItem(DASHBOARD_DATE_SLOTS_SYNC_VERSION)==='yes')return;
  if(!weeklyAssignments.length||!scheduleClasses.length)return;
@@ -2144,6 +2149,9 @@ function syncMissingDashboardDateSlotsForAllSubjects(){
     curriculumSubjectKey(item.name)===curriculumSubjectKey(card.subject)
    );
    if(!subject)continue;
+   // The 1-7 Basics of Descriptive Geometry and 2-7 Housing Culture registers
+   // were confirmed by the teacher as correct; do not rewrite or supplement them.
+   if(subject.id==='osnove-1-7'||subject.id==='kultura-2-7')continue;
    const mode=getCurriculumCardType(card);
    let expectedDay=Number(assignment.day);
    // II-3 Statika has a confirmed parity-specific teaching flow. Keep the
@@ -2153,7 +2161,8 @@ function syncMissingDashboardDateSlotsForAllSubjects(){
     else if(regime.parity==='parni')expectedDay=mode==='theory'?4:mode==='practice'?2:expectedDay;
    }
    if(expectedDay!==weekday)continue;
-   if(isClassOnBlockDate(dateKey,card.group,card.groupName))continue;
+   // Block-period overlaps are intentionally retained in this first full calendar
+   // pull. They can be reviewed and removed after all regular dates are visible.
    const slotKey=assignment.id+'|'+dateKey+'|'+assignment.periodId;
    if(represented.has(slotKey))continue;
    represented.add(slotKey);
