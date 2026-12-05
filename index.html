@@ -2941,10 +2941,36 @@ function auditDashboardConnections(){
    rows.length>slots.length?'ВИШЕ РЕДОВА НЕГО ТЕРМИНА':
    rows.length<slots.length?'НЕДОСТАЈУ РЕДОВИ':
    mapped<rows.length?'ДЕО РЕДОВА НИЈЕ ПОВЕЗАН':'У РЕДУ';
+  let assignmentDetail='';
+  if(subject.id==='statika-3-3'){
+   const rawAssignments=weeklyAssignments.filter(a=>{
+    const card=getClassCard(a.classId);
+    return card&&curriculumClassKey(card.group)===curriculumClassKey(subject.className)&&
+     curriculumSubjectKey(card.subject)===curriculumSubjectKey(subject.name);
+   });
+   const uniqueAssignments=getUniqueWeeklyAssignments().filter(a=>{
+    const card=getClassCard(a.classId);
+    return card&&curriculumClassKey(card.group)===curriculumClassKey(subject.className)&&
+     curriculumSubjectKey(card.subject)===curriculumSubjectKey(subject.name);
+   });
+   const dayNames=['понедељак','уторак','среда','четвртак','петак','субота','недеља'];
+   const detail=uniqueAssignments.map(a=>{
+    const card=getClassCard(a.classId);
+    const count=slots.filter(slot=>slot.assignmentId===a.id).length;
+    const parity=a.parity==='both'?'оба':a.parity;
+    return (card.lessonType||'без типа')+' · '+(card.groupName||'цело одељење')+
+     ' · '+parity+' · '+(dayNames[Number(a.day)]||('дан '+a.day))+
+     ' · '+a.periodId+' час: '+count+' термина';
+   });
+   assignmentDetail='\\nСирових недељних задужења: '+rawAssignments.length+
+    ' · Јединствених задужења: '+uniqueAssignments.length+
+    ' · Дупликата уклоњено: '+(rawAssignments.length-uniqueAssignments.length)+
+    (detail.length?'\\nРасподела 95 термина:\\n'+detail.join('\\n'):'\\nНема препознатих задужења.');
+  }
   return subject.className+' · '+subject.name+
-   '\nФонд: '+subject.hours+' · Dashboard: '+slots.length+
+   '\\nФонд: '+subject.hours+' · Dashboard: '+slots.length+
    ' · Евиденција: '+rows.length+' · Повезано: '+mapped+
-   ' · Разлика фонда: '+(delta>0?'+':'')+delta+'\nСтатус: '+state;
+   ' · Разлика фонда: '+(delta>0?'+':'')+delta+'\\nСтатус: '+state+assignmentDetail;
  });
  alert('ДЕТАЉНА ПРОВЕРА ПОВЕЗИВАЊА\n\n'+
   (syncReport?
