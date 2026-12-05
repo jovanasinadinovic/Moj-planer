@@ -778,7 +778,7 @@ const timetablePeriods=[
 const PLANER_STORAGE_KEYS=[
  'moj-planer-school-years','moj-planer-active-year','moj-planer-schedule-regimes',
  'moj-planer-timetables','moj-planer-classes','moj-planer-class-cards',
- 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-block-periods'
+ 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-extra-subject-units','moj-planer-block-periods','moj-planer-school-day-status-overrides'
 ];
 const EMBEDDED_PLANER_DATA=window.__MOJ_PLANER_EMBEDDED__||null;
 if(EMBEDDED_PLANER_DATA&&EMBEDDED_PLANER_DATA.storage&&EMBEDDED_PLANER_DATA.exportId){
@@ -1926,7 +1926,13 @@ function getCurriculumScheduleIndex(){
   // curriculum rows, so the 68th Statika II-3 lesson can use the same timetable.
   // Keep timetable matching tied to the original calendar-row sequence.
   // The editable register number is presentation data and must never move a lesson date.
-  const sourceRows=[...(notionLessonRows2026_27[subjectName]||[]),...(extraSubjectUnits[subjectName]||[])];
+  const baseRows=notionLessonRows2026_27[subjectName]||[];
+  const addedRows=extraSubjectUnits[subjectName]||[];
+  // When the register has been rebuilt from the Dashboard timetable, its new
+  // regular-timetable rows replace the archived base rows for occurrence mapping.
+  // Hidden archived rows must not consume the first N calendar occurrences.
+  const hasTimetableRows=addedRows.some(row=>row.source==='regular-timetable');
+  const sourceRows=hasTimetableRows?[...addedRows]:[...baseRows,...addedRows];
   const rows=sourceRows.map((row,index)=>{
    const baseOrder=Number(row.order);
    return {...mergedUnit(row),_scheduleSequence:Number.isInteger(baseOrder)&&baseOrder>0?baseOrder:index+1,_scheduleSourceIndex:index};
