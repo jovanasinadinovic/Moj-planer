@@ -963,28 +963,36 @@ function getCurriculumScheduleIndex(){
      String(a.periodId).localeCompare(String(b.periodId));
     originalOccurrences.sort(sortOccurrences);
     occurrences.sort(sortOccurrences);
-    for(const row of track.rows){
+    const claimedOccurrenceIndexes=new Set();
+    for(const row of [...track.rows].sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0))){
      const ordinal=Number(row.order);
      if(!Number.isInteger(ordinal)||ordinal<1)continue;
      const baseIndex=ordinal-1;
      const offset=Number(unitOverrides[row.id]?.scheduleOccurrenceOffset||0);
-     let occurrenceIndex=baseIndex+offset;
+     const preferredIndex=baseIndex+offset;
+     let occurrenceIndex=preferredIndex;
      const override=unitOverrides[row.id]||{};
-     // A manually corrected date must also reconnect the curriculum unit
-     // to the matching real timetable occurrence, not only change its label.
+     // A lesson occurrence can belong to only one curriculum row. When two
+     // units share a corrected date, allocate the distinct periods in order.
      if(override.dateManuallySet===true&&override.date){
       const matchingIndexes=[];
-      occurrences.forEach((item,index)=>{if(item.date===override.date)matchingIndexes.push(index);});
+      occurrences.forEach((item,index)=>{if(item.date===override.date&&!claimedOccurrenceIndexes.has(index))matchingIndexes.push(index);});
       if(matchingIndexes.length){
-       occurrenceIndex=matchingIndexes.sort((a,b)=>Math.abs(a-occurrenceIndex)-Math.abs(b-occurrenceIndex)||a-b)[0];
+       occurrenceIndex=matchingIndexes.sort((a,b)=>Math.abs(a-preferredIndex)-Math.abs(b-preferredIndex)||a-b)[0];
+      }else{
+       occurrenceIndex=-1;
       }
+     }else if(claimedOccurrenceIndexes.has(occurrenceIndex)){
+      const available=occurrences.map((item,index)=>index).filter(index=>!claimedOccurrenceIndexes.has(index));
+      if(available.length)occurrenceIndex=available.sort((a,b)=>Math.abs(a-preferredIndex)-Math.abs(b-preferredIndex)||a-b)[0];
      }
-     const occurrence=occurrences[occurrenceIndex];
+     const occurrence=occurrenceIndex>=0?occurrences[occurrenceIndex]:null;
      trackMetaByLessonId[row.id]={occurrences,originalOccurrences,ordinal,trackRows:track.rows,groupRows,occurrenceIndex};
      if(!occurrence)continue;
+     claimedOccurrenceIndexes.add(occurrenceIndex);
      const original=originalOccurrences[baseIndex];
      byLessonId[row.id]={...occurrence,moved:!!original&&original.date!==occurrence.date,movedFrom:original?.date||''};
-     const occurrenceKey=occurrence.assignmentId+"|"+occurrence.date;
+     const occurrenceKey=occurrence.assignmentId+"|"+occurrence.date+"|"+occurrence.periodId;
      (byOccurrence[occurrenceKey]||(byOccurrence[occurrenceKey]=[])).push(row.id);
     }
    }
@@ -993,8 +1001,8 @@ function getCurriculumScheduleIndex(){
  curriculumScheduleIndexCache={byLessonId,byOccurrence,trackMetaByLessonId};
  return curriculumScheduleIndexCache;
 }
-function getCurriculumUnitsForOccurrence(assignmentId,date){
- const ids=getCurriculumScheduleIndex().byOccurrence[assignmentId+"|"+date]||[];
+function getCurriculumUnitsForOccurrence(assignmentId,date,periodId){
+ const ids=getCurriculumScheduleIndex().byOccurrence[assignmentId+"|"+date+"|"+periodId]||[];
  return ids.map(id=>findUnit(id)?.row).filter(Boolean);
 }
 function getCurriculumDateForLesson(id){
@@ -1140,6 +1148,7 @@ function changeUnitDate(id,dateValue){
  }
  unitOverrides[id]={...next};
  saveUnitOverrides();
+ curriculumScheduleIndexCache=null;
  renderSubjectDetail();
 }
 function changeUnitStatus(id,status){
@@ -1605,7 +1614,7 @@ function openScheduledOccurrence(assignmentId,date){
  const a=weeklyAssignments.find(x=>x.id===assignmentId),c=a&&getClassCard(a.classId),p=a&&timetablePeriods.find(x=>x.id===a.periodId),regime=getScheduleRegime(date);
  if(!a||!c||!p)return;
  const day=parse(date),detail=[c.lessonType||'Predavanje',c.group,c.groupName?'Grupa '+c.groupName:'',c.room?'Učionica '+c.room:''].filter(Boolean).join(' · ');
- const units=getCurriculumUnitsForOccurrence(assignmentId,date);
+ const units=getCurriculumUnitsForOccurrence(assignmentId,date,a.periodId);
  const unitsHtml=units.length
   ?'<div class="scheduled-curriculum-list"><b>Наставне јединице за овај час</b>'+units.map(u=>'<div class="scheduled-unit-row"><button class="scheduled-unit-open" type="button" title="Прикажи у листи наставних јединица" onclick="closeModal();openUnitInSubjectList(\''+u.id+'\')">▤ '+esc(u.title)+'</button><button class="copy-unit-btn" type="button" data-title="'+esc(u.title)+'" aria-label="Kopiraj naziv nastavne jedinice" title="Kopiraj naziv" onclick="copyScheduledUnitTitle(this)"><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="14" rx="1.5"></rect><path d="M16 4H5.5A1.5 1.5 0 0 0 4 5.5V17"></path></svg></button></div>').join('')+'</div>'
   :'<div class="scheduled-curriculum-empty">За овај термин још није повезана наставна јединица.</div>';
