@@ -91,6 +91,7 @@
   function closeModal(){ if(typeof window.closeModal==='function') window.closeModal(); else $('overlay').innerHTML=''; }
   async function applyCloud(data) {
     applyingCloud = true;
+    window.__PLANNER_EXTERNAL_RESTORE = true;
     try {
       KEYS.forEach(k => {
         const value = data && data[k];
@@ -98,7 +99,10 @@
         else localStorage.removeItem(k);
       });
       location.reload();
-    } finally { applyingCloud = false; }
+    } finally {
+      applyingCloud = false;
+      window.__PLANNER_EXTERNAL_RESTORE = false;
+    }
   }
   function docRef(){ return db.collection('users').doc(user.uid).collection('planner').doc('main'); }
   async function writeCloud(data) {
