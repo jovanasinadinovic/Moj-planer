@@ -2022,7 +2022,7 @@ function changeUnitOrder(id,value){
  const raw=String(value??'').trim();
  const next={...(unitOverrides[id]||{})};
  if(raw==='')next.order='';
- else if(/^\\d+$/.test(raw))next.order=Number(raw);
+ else if(/^\d+$/.test(raw))next.order=Number(raw);
  else return;
  unitOverrides[id]=next;saveUnitOverrides();
 }
