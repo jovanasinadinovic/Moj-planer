@@ -2388,7 +2388,7 @@ function rebuildSubjectUnitsFromRegularTimetable(){
    );
    if(!subject)continue;
    const cardType=getCurriculumCardType(card);
-   const type=cardType==='theory'?'Предавање':cardType==='practice'?'Vežbe':(String(card.groupName||'').trim()?'Vežbe':'Предавање');
+   const type=cardType==='theory'?'Предавање':cardType==='practice'?'Вежбе':(String(card.groupName||'').trim()?'Вежбе':'Предавање');
    matches.push({subjectKey:subject.notionSubject,date:dateKey,type,group:card.groupName||'Цело одељење',period:Number(period.id.slice(1))||9999,start:period.start,assignmentId:assignment.id});
   }
  }
