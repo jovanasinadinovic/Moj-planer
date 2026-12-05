@@ -1671,6 +1671,19 @@ if(!localStorage.getItem(STATIKA_II3_FIX)){
  saveUnitOverrides();
  localStorage.setItem(STATIKA_II3_FIX,'yes');
 }
+const STATIKA_II3_DATES='statika-ii3-dates-v3';
+if(!localStorage.getItem(STATIKA_II3_DATES)){
+ const statikaRows=notionLessonRows2026_27['2-3 Статика и отпорност материјала']||[];
+ statikaRows.filter(row=>row.group==='1. група').forEach(row=>{
+  const savedDate=String(row.date||'');
+  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(savedDate)){
+   unitOverrides[row.id]={...(unitOverrides[row.id]||{}),date:savedDate,dateManuallySet:true};
+  }
+ });
+ saveUnitOverrides();
+ localStorage.setItem(STATIKA_II3_DATES,'yes');
+}
+
 
 let curriculumScheduleIndexCache=null;
 function curriculumNormalize(value){
