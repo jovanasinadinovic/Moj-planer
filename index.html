@@ -2397,7 +2397,7 @@ function parseSubjectUnitsCsv(text){
  }
  row.push(field);if(row.some(v=>String(v).trim()))rows.push(row);
  if(rows.length<2)throw new Error('CSV мора да садржи ред заглавља и бар једну наставну јединицу.');
- const norm=v=>String(v||'').trim().toLocaleLowerCase('sr-RS').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ђ/g,'dj').replace(/љ/g,'lj').replace(/њ/g,'nj');
+ const norm=v=>String(v||'').trim().replace(/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/g,ch=>({'А':'a','Б':'b','В':'v','Г':'g','Д':'d','Ђ':'dj','Е':'e','Ж':'z','З':'z','И':'i','Ј':'j','К':'k','Л':'l','Љ':'lj','М':'m','Н':'n','Њ':'nj','О':'o','П':'p','Р':'r','С':'s','Т':'t','Ћ':'c','У':'u','Ф':'f','Х':'h','Ц':'c','Ч':'c','Џ':'dz','Ш':'s','а':'a','б':'b','в':'v','г':'g','д':'d','ђ':'dj','е':'e','ж':'z','з':'z','и':'i','ј':'j','к':'k','л':'l','љ':'lj','м':'m','н':'n','њ':'nj','о':'o','п':'p','р':'r','с':'s','т':'t','ћ':'c','у':'u','ф':'f','х':'h','ц':'c','ч':'c','џ':'dz','ш':'s'}[ch]||ch)).toLocaleLowerCase('sr-RS').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
  const headers=rows.shift().map(norm);
  const titleIndex=headers.findIndex(h=>['nastavna jedinica','naziv nastavne jedinice','naziv','jedinica'].includes(h));
  const moduleIndex=headers.findIndex(h=>['oblast/modul','oblast','modul'].includes(h));
