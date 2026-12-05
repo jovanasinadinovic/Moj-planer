@@ -2642,12 +2642,43 @@ function parseSubjectUnitsCsv(text){
    throw new Error('Заглавље није препознато. Прва колона треба да буде „Наставна јединица“.');
   titleIndex=0;moduleIndex=records[0].length>1?1:-1;typeIndex=records[0].length>2?2:-1;dataRows=records;
  }
+ const parseCsvFields=(record,sep)=>{
+  const values=[];let value='',insideQuotes=false;
+  for(let i=0;i<record.length;i++){
+   const ch=record[i];
+   if(ch==='"'){
+    if(insideQuotes&&record[i+1]==='"'){value+='"';i++;}
+    else insideQuotes=!insideQuotes;
+   }else if(ch===sep&&!insideQuotes){values.push(value);value='';}
+   else value+=ch;
+  }
+  values.push(value);return values;
+ };
+ const normalizeRecord=cells=>{
+  let fixed=[...cells];
+  // Recover records accidentally wrapped in one extra pair of quotes:
+  // "Lesson title,""Module name"",Type" -> Lesson title,"Module name",Type
+  if(fixed.length===1&&fixed[0].includes(delimiter)){
+   let inner=String(fixed[0]).trim();
+   if(inner.startsWith('"')&&inner.endsWith('"'))inner=inner.slice(1,-1).replace(/""/g,'"');
+   const recovered=parseCsvFields(inner,delimiter);
+   if(recovered.length>1)fixed=recovered;
+  }
+  // If commas inside an unquoted lesson title created extra columns, the final
+  // two cells are still the module and type. Rejoin all preceding cells as title.
+  if(titleIndex===0&&moduleIndex===1&&typeIndex===2&&fixed.length>3){
+   fixed=[fixed.slice(0,-2).join(delimiter),fixed[fixed.length-2],fixed[fixed.length-1]];
+  }
+  return fixed;
+ };
  const isRepeatedHeader=cells=>{
   const vals=cells.map(norm);
   return titleNames.includes(vals[titleIndex]||'');
  };
- const imported=dataRows.map((cells,index)=>({line:index+2,title:String(cells[titleIndex]||'').replace(/^\uFEFF/,'').trim(),module:moduleIndex>=0?String(cells[moduleIndex]||'').trim():'',type:typeIndex>=0?String(cells[typeIndex]||'').trim():''}))
-  .filter(item=>item.title&&!isRepeatedHeader([item.title]));
+ const imported=dataRows.map((cells,index)=>{
+  const fixed=normalizeRecord(cells);
+  return {line:index+2,title:String(fixed[titleIndex]||'').replace(/^\uFEFF/,'').trim(),module:moduleIndex>=0?String(fixed[moduleIndex]||'').trim():'',type:typeIndex>=0?String(fixed[typeIndex]||'').trim():''};
+ }).filter(item=>item.title&&!isRepeatedHeader([item.title]));
  if(!imported.length)throw new Error('Нису пронађене наставне јединице. Провери да ли CSV има попуњене редове испод заглавља.');
  return imported;
 }
