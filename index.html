@@ -3718,14 +3718,14 @@ function installPlannerUndoRedo(){
  const nativeClear=Storage.prototype.clear;
  Storage.prototype.setItem=function(key,value){
   const isLocal=this===window.localStorage,k=String(key);
-  const track=isLocal&&!plannerHistoryApplying&&PLANNER_UNDO_KEYS.has(k);
+  const track=isLocal&&!plannerHistoryApplying&&!window.__PLANNER_EXTERNAL_RESTORE&&PLANNER_UNDO_KEYS.has(k);
   const before=track?plannerHistoryNativeGet.call(this,k):null;
   plannerHistoryNativeSet.call(this,key,value);
   if(track)queuePlannerHistoryChange(k,before,plannerHistoryNativeGet.call(this,k));
  };
  Storage.prototype.removeItem=function(key){
   const isLocal=this===window.localStorage,k=String(key);
-  const track=isLocal&&!plannerHistoryApplying&&PLANNER_UNDO_KEYS.has(k);
+  const track=isLocal&&!plannerHistoryApplying&&!window.__PLANNER_EXTERNAL_RESTORE&&PLANNER_UNDO_KEYS.has(k);
   const before=track?plannerHistoryNativeGet.call(this,k):null;
   plannerHistoryNativeRemove.call(this,key);
   if(track)queuePlannerHistoryChange(k,before,null);
@@ -3733,10 +3733,10 @@ function installPlannerUndoRedo(){
  Storage.prototype.clear=function(){
   const isLocal=this===window.localStorage;
   const before={};
-  if(isLocal&&!plannerHistoryApplying)
+  if(isLocal&&!plannerHistoryApplying&&!window.__PLANNER_EXTERNAL_RESTORE)
    PLANNER_UNDO_KEYS.forEach(k=>before[k]=plannerHistoryNativeGet.call(this,k));
   nativeClear.call(this);
-  if(isLocal&&!plannerHistoryApplying)
+  if(isLocal&&!plannerHistoryApplying&&!window.__PLANNER_EXTERNAL_RESTORE)
    Object.entries(before).forEach(([k,v])=>queuePlannerHistoryChange(k,v,null));
  };
  updatePlannerHistoryButtons();
