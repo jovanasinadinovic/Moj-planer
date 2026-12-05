@@ -131,7 +131,17 @@
 .unit-section-heading.done .unit-section-label{color:#527f63}.unit-section-heading.planned .unit-section-label{color:#557ba6}.unit-section-heading.unset .unit-section-label{color:#8d7c54}
 .unit-section-heading.done{background:#fbfdfb}.unit-section-heading.planned{background:#fbfcfe}
 .unit-section-hint{margin-left:auto;font-size:9px;color:#a0aab4}
-.unit-row-clickable{cursor:pointer;user-select:none}.unit-row-clickable:hover{background:#f7fafc!important}.unit-selection-help{margin:8px 0 4px;color:#929daa;font-size:10px;line-height:1.45}.unit-row-clickable.unit-selected{background:#eaf1fa!important;outline:1px solid #b8cbe0;outline-offset:-1px}.unit-row-clickable.unit-selected td.unit-title-cell{background:linear-gradient(90deg,#e0eaf6,#f7f9fc)!important}.unit-bulk-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;margin:10px 0;border:1px solid #dce6f0;border-radius:10px;background:#f7fafe}.unit-bulk-bar[hidden]{display:none}.unit-bulk-bar strong{font-size:11px;color:#435064;margin-right:4px}.unit-bulk-bar select,.unit-bulk-bar input{min-width:120px;max-width:175px;padding:7px 8px;border:1px solid #dfe6ed;border-radius:7px;background:white;color:#536273;font:500 10px Manrope}.unit-bulk-bar button{font-size:10px;padding:8px 10px}.unit-clear-selection{border:0;background:transparent;color:#7c8997;cursor:pointer}.unit-load-more-wrap{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px 0 6px;color:#8c98a5;font-size:10px}.unit-load-more{min-width:140px;padding:9px 18px;border:1px solid #dfe6ed;border-radius:8px;background:#fff;color:#52677e;font:700 11px Manrope;cursor:pointer}.unit-load-more:hover{background:#f5f8fb;border-color:#bdccdc}.unit-row-clickable td.unit-title-cell{border-left:3px solid var(--subject-accent,#9aa8b8);background:linear-gradient(90deg,var(--subject-tint,#f3f5f7) 0%,#fff 78%);padding-left:10px}.unit-row-clickable .unit-page-glyph{color:var(--subject-accent,#9aa8b8)}
+.unit-row-clickable{cursor:pointer;user-select:none}.unit-row-clickable:hover{background:#f7fafc!important}.sequence-shift-panel{padding:16px 18px;margin:0 0 18px;border-color:#dce5eb;background:linear-gradient(120deg,#fbfcfd,#f7fafc)}
+.sequence-shift-heading h2{margin:3px 0 4px;font-size:17px}
+.sequence-shift-heading p{margin:0;color:#8793a0;font-size:12px}
+.sequence-shift-controls{display:grid;grid-template-columns:minmax(220px,1.7fr) minmax(150px,.8fr) auto;gap:10px;align-items:end;margin-top:14px}
+.sequence-shift-controls label{display:flex;flex-direction:column;gap:5px;color:#667486;font-size:11px;font-weight:650}
+.sequence-shift-controls select,.sequence-shift-controls input{width:100%;min-width:0;height:38px;padding:0 10px;border:1px solid #dce4eb;border-radius:8px;background:#fff;color:#435064;font:inherit;font-size:12px}
+.sequence-shift-controls button{height:38px;white-space:nowrap}
+.sequence-shift-note{margin-top:9px;color:#929daa;font-size:10px;line-height:1.5}
+.sequence-shift-success{margin-top:10px;padding:9px 11px;border-radius:7px;background:#edf7f0;color:#477557;font-size:11px}
+@media(max-width:700px){.sequence-shift-controls{grid-template-columns:1fr}.sequence-shift-controls button{width:100%}}
+.unit-selection-help{margin:8px 0 4px;color:#929daa;font-size:10px;line-height:1.45}.unit-row-clickable.unit-selected{background:#eaf1fa!important;outline:1px solid #b8cbe0;outline-offset:-1px}.unit-row-clickable.unit-selected td.unit-title-cell{background:linear-gradient(90deg,#e0eaf6,#f7f9fc)!important}.unit-bulk-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;margin:10px 0;border:1px solid #dce6f0;border-radius:10px;background:#f7fafe}.unit-bulk-bar[hidden]{display:none}.unit-bulk-bar strong{font-size:11px;color:#435064;margin-right:4px}.unit-bulk-bar select,.unit-bulk-bar input{min-width:120px;max-width:175px;padding:7px 8px;border:1px solid #dfe6ed;border-radius:7px;background:white;color:#536273;font:500 10px Manrope}.unit-bulk-bar button{font-size:10px;padding:8px 10px}.unit-clear-selection{border:0;background:transparent;color:#7c8997;cursor:pointer}.unit-load-more-wrap{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px 0 6px;color:#8c98a5;font-size:10px}.unit-load-more{min-width:140px;padding:9px 18px;border:1px solid #dfe6ed;border-radius:8px;background:#fff;color:#52677e;font:700 11px Manrope;cursor:pointer}.unit-load-more:hover{background:#f5f8fb;border-color:#bdccdc}.unit-row-clickable td.unit-title-cell{border-left:3px solid var(--subject-accent,#9aa8b8);background:linear-gradient(90deg,var(--subject-tint,#f3f5f7) 0%,#fff 78%);padding-left:10px}.unit-row-clickable .unit-page-glyph{color:var(--subject-accent,#9aa8b8)}
 .unit-row-title{display:flex;align-items:flex-start;gap:8px;border:0;padding:0;background:transparent;text-align:left;color:#435064;cursor:pointer;width:100%;font:inherit}
 .unit-row-title b{font-size:11px;line-height:1.55;font-weight:650}
 .unit-title-inline-wrap{display:flex;align-items:flex-start;gap:8px;position:relative;padding-right:48px;min-height:22px}
@@ -894,7 +904,7 @@ function curriculumRowType(row){
 }
 function getCurriculumScheduleIndex(){
  if(curriculumScheduleIndexCache)return curriculumScheduleIndexCache;
- const byLessonId={},byOccurrence={};
+ const byLessonId={},byOccurrence={},trackMetaByLessonId={};
  const subjectsByKey=new Map(notionSubjects2026_27.map(s=>[s.notionSubject,s]));
  for(const subjectName of Object.keys(notionLessonRows2026_27)){
   const subject=subjectsByKey.get(subjectName);
@@ -956,9 +966,13 @@ function getCurriculumScheduleIndex(){
     for(const row of track.rows){
      const ordinal=Number(row.order);
      if(!Number.isInteger(ordinal)||ordinal<1)continue;
-     const occurrence=occurrences[ordinal-1];
+     const baseIndex=ordinal-1;
+     const offset=Number(unitOverrides[row.id]?.scheduleOccurrenceOffset||0);
+     const occurrenceIndex=baseIndex+offset;
+     const occurrence=occurrences[occurrenceIndex];
+     trackMetaByLessonId[row.id]={occurrences,originalOccurrences,ordinal,trackRows:track.rows,occurrenceIndex};
      if(!occurrence)continue;
-     const original=originalOccurrences[ordinal-1];
+     const original=originalOccurrences[baseIndex];
      byLessonId[row.id]={...occurrence,moved:!!original&&original.date!==occurrence.date,movedFrom:original?.date||''};
      const occurrenceKey=occurrence.assignmentId+"|"+occurrence.date;
      (byOccurrence[occurrenceKey]||(byOccurrence[occurrenceKey]=[])).push(row.id);
@@ -966,7 +980,7 @@ function getCurriculumScheduleIndex(){
    }
   }
  }
- curriculumScheduleIndexCache={byLessonId,byOccurrence};
+ curriculumScheduleIndexCache={byLessonId,byOccurrence,trackMetaByLessonId};
  return curriculumScheduleIndexCache;
 }
 function getCurriculumUnitsForOccurrence(assignmentId,date){
@@ -999,6 +1013,48 @@ function toggleUnitSectionOpen(subjectId,section){const key=subjectId+'|'+sectio
 function unitSectionIsOpen(section){const key=selectedSubjectId+'|'+section;return unitSectionState[key]!==false;}
 function openLessonPage(id){selectedUnitId=id;renderLessonPage();}
 function closeLessonPage(){selectedUnitId=null;renderSubjectDetail();}
+function previewSequenceShift(){
+ const id=document.getElementById('sequenceShiftUnit')?.value||'';
+ const targetDate=document.getElementById('sequenceShiftDate')?.value||'';
+ if(!id||!targetDate){alert('Izaberi početnu nastavnu jedinicu i novi datum.');return;}
+ const found=findUnit(id),meta=getCurriculumScheduleIndex().trackMetaByLessonId[id];
+ if(!found||!meta){alert('Za ovu nastavnu jedinicu nije pronađen termin u rasporedu. Proveri da li je čas pravilno povezan sa rasporedom.');return;}
+ const currentIndex=meta.occurrenceIndex;
+ const targetIndex=meta.occurrences.findIndex((o,index)=>index>=currentIndex&&o.date===targetDate);
+ if(targetIndex<0){alert('Izabrani datum nije redovan termin ovog predmeta i odeljenja. Izaberi datum na koji ovaj predmet zaista ima čas.');return;}
+ if(targetIndex===currentIndex){alert('Izabrani datum je već datum ove nastavne jedinice. Nema potrebe za pomeranjem.');return;}
+ const shift=targetIndex-(meta.ordinal-1);
+ const affected=meta.trackRows.filter(row=>Number(row.order)>=Number(found.row.order));
+ if(!affected.length){alert('Nema narednih nastavnih jedinica za pomeranje.');return;}
+ const currentDate=found.row.date||meta.occurrences[currentIndex]?.date||'';
+ const deltaDays=currentDate?Math.round((parse(targetDate)-parse(currentDate))/86400000):0;
+ const subjectInfo=notionSubjects2026_27.find(x=>x.notionSubject===found.subject);
+ const preview='Početna jedinica: '+found.row.title+'\\nNovi datum: '+formatDateShort(targetDate)+'\\nBroj jedinica koje se pomeraju: '+affected.length+'\\n\\nMenja se samo '+(subjectInfo?.name||found.subject)+' – odeljenje '+(subjectInfo?.className||'')+'.\\nOstali predmeti i odeljenja ostaju nepromenjeni.\\n\\nDa li želiš da nastaviš?';
+ if(!confirm(preview))return;
+ const next={...unitOverrides};
+ for(const row of affected){
+  const prior={...(next[row.id]||{})};
+  prior.scheduleOccurrenceOffset=shift;
+  if(prior.dateManuallySet===true&&prior.date&&deltaDays){
+   const d=parse(prior.date);d.setDate(d.getDate()+deltaDays);prior.date=key(d);
+  }
+  next[row.id]=prior;
+ }
+ try{
+  localStorage.setItem('moj-planer-unit-overrides',JSON.stringify(next));
+  unitOverrides=next;
+  curriculumScheduleIndexCache=null;
+  selectedUnitIds.clear();
+  renderSubjectDetail();
+  const message=document.createElement('div');
+  message.className='sequence-shift-success';
+  message.textContent='Plan je pomeren. Promene su primenjene samo na ovaj predmet i odeljenje.';
+  document.querySelector('.sequence-shift-panel')?.appendChild(message);
+ }catch(error){
+  console.error('Pomeranje nastavnih jedinica nije uspelo.',error);
+  alert('Pomeranje nije sačuvano. Pokušaj ponovo.');
+ }
+}
 function changeUnitDate(id,dateValue){
  const found=findUnit(id);if(!found)return;
  const baseDate=getCurriculumDateForLesson(id);
@@ -1132,6 +1188,7 @@ function renderSubjectDetail(){
  const currentRows=subjectUnits(s.notionSubject),held=currentRows.filter(x=>x.status==='Одржано').length,planned=currentRows.filter(x=>x.status==='Планирано').length,other=currentRows.filter(x=>x.status!=='Одржано'&&x.status!=='Планирано').length;
  document.getElementById('mainContent').innerHTML=`<div class="content">
  <div class="subject-detail-head"><button class="subject-back" onclick="backToSubjects()" title="Назад на предмете">‹</button><div class="subject-mark" style="background:${s.background};color:${s.color};width:40px;height:40px">${s.icon}</div><div class="subject-detail-title"><div class="eyebrow">ПРЕДМЕТ · ОДЕЉЕЊЕ ${s.className}</div><h1>${esc(s.name)}</h1><p>${s.hours} часова годишње · школска година 2026/27</p></div></div>
+ <section class="panel sequence-shift-panel"><div class="sequence-shift-heading"><div><div class="kicker">ИЗМЕНА РЕДОСЛЕДА НАСТАВЕ</div><h2>Помери ову и све наредне јединице</h2><p>Промена важи само за предмет и одељење које је тренутно отворено.</p></div></div><div class="sequence-shift-controls"><label><span>Почетна наставна јединица</span><select id="sequenceShiftUnit">${rows.slice().sort((a,b)=>(a.order??9999)-(b.order??9999)).map(row=>{const u=mergedUnit(row);return '<option value="'+esc(row.id)+'">'+esc((row.order??'')+'. '+u.title+(u.group?' · '+u.group:''))+'</option>';}).join('')}</select></label><label><span>Нови датум</span><input id="sequenceShiftDate" type="date" lang="sr-Latn"></label><button class="primary" onclick="previewSequenceShift()">Помери план</button></div><div class="sequence-shift-note">Сви наредни часови задржавају свој редослед и тип. Систем прати стварне термине овог предмета и прескаче нерадне дане и блок-наставу.</div></section>
  <div class="unit-status-grid"><div class="unit-status-card done"><span>ОДРЖАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${held}</b><small>Преузето из Notion-а</small></div><div class="unit-status-card planned"><span>ПЛАНИРАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${planned}</b><small>Према плану наставе</small></div><div class="unit-status-card other"><span>ОСТАЛИ СТАТУСИ</span><b>${other}</b><small>Померање, отказано и без статуса</small></div></div>
  <section class="panel subject-units-panel"><div class="panel-head"><div><div class="kicker">ЕВИДЕНЦИЈА НАСТАВЕ</div><h2>Наставне јединице <span class="unit-total-badge">${rows.length}</span></h2></div><span class="subject-class">${s.className}</span></div>
  <div class="unit-table-controls"><label class="unit-search"><span>⌕</span><input id="subjectUnitSearch" type="search" placeholder="Претражи наставне јединице..." value="${esc(subjectUnitSearch)}" oninput="filterSubjectUnits(this.value)"></label><div class="unit-filter-tabs" id="unitFilterTabs"></div></div><div class="unit-selection-help">Кликни на ред или превуци мишем преко више редова да их селектујеш. За појединачно уређивање кликни на назив наставне јединице.</div>
