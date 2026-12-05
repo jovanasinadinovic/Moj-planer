@@ -1781,7 +1781,45 @@ function newLesson(){let d=key(activeDate);document.getElementById('overlay').in
 function addLesson(e){e.preventDefault();let lesson={id:'local-'+Date.now(),date:document.getElementById('fDate').value,start:document.getElementById('fStart').value,end:document.getElementById('fEnd').value,subject:document.getElementById('fSubject').value,group:document.getElementById('fGroup').value,title:document.getElementById('fTitle').value.trim(),status:'Planiran'};if(lesson.end<=lesson.start){alert('Vreme završetka mora biti posle početka časa.');return}lessons.push(lesson);save();closeModal();render()}
 function toggleSearch(){let host=document.getElementById('searchHost');if(host.innerHTML){host.innerHTML='';return}host.innerHTML=`<div class="search-modal"><div class="search-row">⌕<input id="searchInput" placeholder="Pretraži časove, predmete, odeljenja..." oninput="searchLessons(this.value)" autofocus><button class="icon-btn" onclick="toggleSearch()">✕</button></div><div id="searchResults" class="search-results"></div></div>`;document.getElementById('searchInput').focus()}
 function searchLessons(q){let results=lessons.filter(x=>(x.title+' '+x.subject+' '+x.group).toLowerCase().includes(q.toLowerCase())).slice(0,6);document.getElementById('searchResults').innerHTML=q?results.map(x=>`<button onclick="document.getElementById('searchHost').innerHTML='';openLesson('${x.id}')"><b>${esc(x.title)}</b><small>${esc(x.subject)} · ${esc(x.group)} · ${pretty(parse(x.date))}</small></button>`).join('')||'<small>Nema rezultata za uneti pojam.</small>':''}
-document.getElementById('sidebarYearLabel').textContent=schoolYear.label;saveSchoolYears();saveScheduleRegimes();navRender();render();
+
+// Sačuvaj stranicu i poziciju pri osvežavanju, pa ih vrati nakon ponovnog učitavanja.
+const PLANER_VIEW_STATE_KEY='moj-planer-view-state';
+function saveCurrentViewState(){
+ try{
+  const scrollPositions={};
+  document.querySelectorAll('#sidebar,#mainContent,.main-content,.content-scroll,[data-scroll-container]').forEach((el,i)=>{scrollPositions[i]={selector:el.id?'#'+el.id:el.className?'.'+String(el.className).split(' ')[0]:'[data-scroll-container]',top:el.scrollTop,left:el.scrollLeft};});
+  sessionStorage.setItem(PLANER_VIEW_STATE_KEY,JSON.stringify({
+   activeNav,selectedSubjectId,selectedUnitId,activeDate:key(activeDate),view,
+   timetableParity,schoolCalendarTab,blockSelectedDate,schoolSelectedDate,
+   windowX:window.scrollX,windowY:window.scrollY,scrollPositions
+  }));
+ }catch(e){}
+}
+function restorePreviousViewState(){
+ try{
+  const raw=sessionStorage.getItem(PLANER_VIEW_STATE_KEY);if(!raw)return;
+  sessionStorage.removeItem(PLANER_VIEW_STATE_KEY);
+  const state=JSON.parse(raw);if(!state||!navItems.some(([label])=>label===state.activeNav))return;
+  activeNav=state.activeNav;
+  selectedSubjectId=state.selectedSubjectId||null;
+  selectedUnitId=state.selectedUnitId||null;
+  if(state.activeDate)activeDate=parse(state.activeDate);
+  if(['day','week','month'].includes(state.view))view=state.view;
+  if(['parni','neparni'].includes(state.timetableParity))timetableParity=state.timetableParity;
+  if(state.schoolCalendarTab)schoolCalendarTab=state.schoolCalendarTab;
+  if(state.blockSelectedDate)blockSelectedDate=state.blockSelectedDate;
+  if(state.schoolSelectedDate)schoolSelectedDate=state.schoolSelectedDate;
+  document.getElementById('crumb').textContent=activeNav;
+  navRender();render();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   window.scrollTo(state.windowX||0,state.windowY||0);
+   Object.values(state.scrollPositions||{}).forEach(item=>{try{const el=document.querySelector(item.selector);if(el){el.scrollTop=item.top||0;el.scrollLeft=item.left||0;}}catch(e){}});
+  }));
+ }catch(e){}
+}
+window.addEventListener('pagehide',saveCurrentViewState);
+
+document.getElementById('sidebarYearLabel').textContent=schoolYear.label;saveSchoolYears();saveScheduleRegimes();restorePreviousViewState();navRender();render();
 </script>
 </body>
 </html>
