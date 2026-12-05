@@ -2112,21 +2112,59 @@ function autoFillSubjectDates(scope){
  const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
  const month=document.getElementById('unitAutoDateMonth')?.value||'';
  const rows=subjectUnits(subject.notionSubject);
- const index=getCurriculumScheduleIndex();
- const eligible=rows.filter(row=>{
+ if(!rows.length){alert('Нема наставних јединица за попуњавање.');return;}
+ const scopeLabel=scope==='month'?'у изабраном месецу':'током целе школске године';
+ if(!confirm('Планер ће поново израчунати датуме '+scopeLabel+' према парном/непарном распореду. СВИ ручно унети и раније сачувани датуми за овај предмет биће проверени и погрешни датуми замењени. Наставити?'))return;
+ // Temporarily remove all saved date/occurrence overrides so stale manual dates
+ // cannot influence the schedule calculation for this subject.
+ const previous={};
+ rows.forEach(row=>{
+  previous[row.id]={...(unitOverrides[row.id]||{})};
   const override=unitOverrides[row.id]||{};
-  if(override.dateManuallySet===true)return false;
-  const mapping=index.byLessonId[row.id];
-  if(!mapping?.date)return false;
-  return scope==='year'||mapping.date.slice(0,7)===month;
+  delete override.date;
+  delete override.dateManuallySet;
+  delete override.scheduleOccurrenceOffset;
+  if(Object.keys(override).length)unitOverrides[row.id]=override;
+  else delete unitOverrides[row.id];
  });
- const skippedManual=rows.filter(row=>(unitOverrides[row.id]||{}).dateManuallySet===true).length;
- const unmapped=rows.filter(row=>(unitOverrides[row.id]||{}).dateManuallySet!==true&&!index.byLessonId[row.id]?.date).length;
- if(!eligible.length){alert(scope==='month'?'За изабрани месец нема часова са препознатим датумом. Провери редне бројеве, типове часова и распоред.':'Нема часова за које је могуће израчунати датум. Провери редне бројеве, типове часова и распоред.');return;}
- if(!confirm('Планер је пронашао '+eligible.length+' часова за попуњавање '+(scope==='month'?'у изабраном месецу':'током целе школске године')+'. Ручно измењени датуми ('+skippedManual+') неће бити промењени. Наставити?'))return;
- eligible.forEach(row=>{const mapping=index.byLessonId[row.id];unitOverrides[row.id]={...(unitOverrides[row.id]||{}),date:mapping.date,dateManuallySet:false};});
- saveUnitOverrides();curriculumScheduleIndexCache=null;renderSubjectDetail();
- alert('Датуми су попуњени за '+eligible.length+' часова.'+(skippedManual?' Ручно измењених датума сачувано: '+skippedManual+'.':'')+(unmapped?' Часова без довољно података за аутоматско одређивање: '+unmapped+'.':''));
+ // Extra rows can also carry a date directly on the row object.
+ (extraSubjectUnits[subject.notionSubject]||[]).forEach(row=>{delete row.date;});
+ curriculumScheduleIndexCache=null;
+ const freshIndex=getCurriculumScheduleIndex();
+ let updated=0,unmapped=0,keptOutsideMonth=0;
+ rows.forEach(row=>{
+  const mapping=freshIndex.byLessonId[row.id];
+  const inScope=scope==='year'||(mapping?.date&&mapping.date.slice(0,7)===month);
+  if(!inScope){
+   // Keep dates outside the selected month as they were, but they were excluded
+   // from the clean calculation above to avoid affecting the new dates.
+   const old=previous[row.id]||{};
+   if(old.date!==undefined||old.dateManuallySet!==undefined||old.scheduleOccurrenceOffset!==undefined){
+    unitOverrides[row.id]={...(unitOverrides[row.id]||{}),...old};
+    keptOutsideMonth++;
+   }
+   if(!mapping?.date)unmapped++;
+   return;
+  }
+  const next={...(unitOverrides[row.id]||{})};
+  if(mapping?.date){
+   next.date=mapping.date;
+   next.dateManuallySet=true;
+   delete next.scheduleOccurrenceOffset;
+   updated++;
+  }else{
+   // Do not leave a known-wrong date visible when no timetable match exists.
+   next.date='';
+   next.dateManuallySet=true;
+   delete next.scheduleOccurrenceOffset;
+   unmapped++;
+  }
+  unitOverrides[row.id]=next;
+ });
+ saveUnitOverrides();
+ curriculumScheduleIndexCache=null;
+ renderSubjectDetail();
+ alert('Поново је израчунато '+updated+' датума '+scopeLabel+'.'+(unmapped?' За '+unmapped+' часова није пронађен одговарајући термин у распореду; датум је остављен празан.':'')+(scope==='month'&&keptOutsideMonth?' Датуми ван изабраног месеца нису мењани.':''));
 }
 function clearSubjectUnitTitles(){
  const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
