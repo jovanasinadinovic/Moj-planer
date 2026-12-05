@@ -778,7 +778,7 @@ const timetablePeriods=[
 const PLANER_STORAGE_KEYS=[
  'moj-planer-school-years','moj-planer-active-year','moj-planer-schedule-regimes',
  'moj-planer-timetables','moj-planer-classes','moj-planer-class-cards',
- 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-block-periods'
+ 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-extra-subject-units','moj-planer-block-periods','moj-planer-school-day-status-overrides','moj-planer-schedule-day-overrides'
 ];
 const EMBEDDED_PLANER_DATA=window.__MOJ_PLANER_EMBEDDED__||null;
 if(EMBEDDED_PLANER_DATA&&EMBEDDED_PLANER_DATA.storage&&EMBEDDED_PLANER_DATA.exportId){
@@ -1780,6 +1780,23 @@ if(!localStorage.getItem(KULTURA_27_DATE_RECOVERY)){
  saveUnitOverrides();
  localStorage.setItem(KULTURA_27_DATE_RECOVERY,'yes');
 }
+// Dashboard is the source of truth for Culture of Housing II-7 dates.
+// Clear legacy date overrides (including added rows) once; dates are then derived
+// from the actual weekly assignment + active parity + school calendar + block periods.
+const KULTURA_27_DASHBOARD_SYNC='kultura-2-7-dashboard-date-sync-v2';
+if(!localStorage.getItem(KULTURA_27_DASHBOARD_SYNC)){
+ const cultureRows=[...(notionLessonRows2026_27['2-7 Култура становања']||[]),...(extraSubjectUnits['2-7 Култура становања']||[])];
+ cultureRows.forEach(row=>{
+  const old=unitOverrides[row.id];
+  if(!old)return;
+  delete old.date;
+  delete old.dateManuallySet;
+  delete old.scheduleOccurrenceOffset;
+  if(!Object.keys(old).length)delete unitOverrides[row.id];
+ });
+ saveUnitOverrides();
+ localStorage.setItem(KULTURA_27_DASHBOARD_SYNC,'yes');
+}
 // Ciljana korekcija nastavnih jedinica za Statiku II-3 prema dostavljenom PDF planu.
 // Uklanja zastarele ručne izmene naziva, rednog broja, modula i tipa samo za ovaj predmet.
 const STATIKA_II3_FIX='statika-ii3-pdf-sequence-v2';
@@ -1909,7 +1926,13 @@ function getCurriculumScheduleIndex(){
   // curriculum rows, so the 68th Statika II-3 lesson can use the same timetable.
   // Keep timetable matching tied to the original calendar-row sequence.
   // The editable register number is presentation data and must never move a lesson date.
-  const sourceRows=[...(notionLessonRows2026_27[subjectName]||[]),...(extraSubjectUnits[subjectName]||[])];
+  const baseRows=notionLessonRows2026_27[subjectName]||[];
+  const addedRows=extraSubjectUnits[subjectName]||[];
+  // When the register has been rebuilt from the Dashboard timetable, its new
+  // regular-timetable rows replace the archived base rows for occurrence mapping.
+  // Hidden archived rows must not consume the first N calendar occurrences.
+  const hasTimetableRows=addedRows.some(row=>row.source==='regular-timetable');
+  const sourceRows=hasTimetableRows?[...addedRows]:[...baseRows,...addedRows];
   const rows=sourceRows.map((row,index)=>{
    const baseOrder=Number(row.order);
    return {...mergedUnit(row),_scheduleSequence:Number.isInteger(baseOrder)&&baseOrder>0?baseOrder:index+1,_scheduleSourceIndex:index};
@@ -1952,7 +1975,7 @@ function getCurriculumScheduleIndex(){
     const isStatikaII3=subject.id==="statika-2-3";
     let current=parse(schoolYear.start),last=parse(schoolYear.end);
     while(current<=last){
-     const date=key(current),dayIndex=(current.getDay()+6)%7;
+     const date=key(current),dayIndex=getEffectiveTimetableWeekday(date);
      if(dayIndex<5&&schoolDayInfo(date).type==="working"){
       const regime=getScheduleRegime(date);
       if(regime){
@@ -2040,14 +2063,16 @@ function subjectUnits(subject){
  const base=(notionLessonRows2026_27[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true).map(row=>{
   const data=mergedUnit(row),override=unitOverrides[row.id]||{},mapping=getCurriculumScheduleIndex().byLessonId[row.id];
   const manualDateIsWorking=override.dateManuallySet===true&&override.date&&schoolDayInfo(override.date).type==='working';
-  const date=manualDateIsWorking?override.date:(row.date||mapping?.date||'');
+  // Dashboard timetable occurrences are authoritative. Curriculum CSV dates are only a fallback.
+  const date=mapping?.date||(manualDateIsWorking?override.date:(row.date||''));
   return {...data,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
  const added=(extraSubjectUnits[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true).map(row=>{
   const override=unitOverrides[row.id]||{},mapping=getCurriculumScheduleIndex().byLessonId[row.id];
   const manualDateIsWorking=override.dateManuallySet===true&&override.date&&schoolDayInfo(override.date).type==='working';
-  const fallbackDate=override.date||row.date||'';
-  const date=mapping?.date||(manualDateIsWorking?override.date:(fallbackDate&&schoolDayInfo(fallbackDate).type==='working'?fallbackDate:''));
+  // Use the same Dashboard-first rule for imported/additional lesson rows.
+  const fallbackDate=manualDateIsWorking?override.date:(row.date||'');
+  const date=mapping?.date||(fallbackDate&&schoolDayInfo(fallbackDate).type==='working'?fallbackDate:'');
   return {...row,...override,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
  return base.concat(added);
@@ -2231,16 +2256,12 @@ function autoFillSubjectDates(scope){
   const next={...(unitOverrides[row.id]||{})};
   const sourceRow=sourceById.get(row.id);
   const canonicalDate=sourceRow?.date||previous[row.id]?.date||row.date||'';
-  if(mapping?.date&&(!canonicalDate||mapping.date===canonicalDate)){
+  if(mapping?.date){
+   // The Dashboard occurrence is authoritative, even when an older imported date differs.
    next.date=mapping.date;
-   next.dateManuallySet=true;
+   next.dateManuallySet=false;
    delete next.scheduleOccurrenceOffset;
    updated++;
-  }else if(mapping?.date&&canonicalDate&&mapping.date!==canonicalDate){
-   // A conflicting timetable result must not overwrite a known lesson date.
-   next.date=canonicalDate;
-   next.dateManuallySet=previous[row.id]?.dateManuallySet===true;
-   conflicts++;
   }else{
    // No timetable match is not permission to erase the date.
    const preservedDate=previous[row.id]?.date||sourceRow?.date||row.date||'';
@@ -2258,7 +2279,7 @@ function autoFillSubjectDates(scope){
  saveUnitOverrides();
  curriculumScheduleIndexCache=null;
  renderSubjectDetail();
- alert('Проверено је '+updated+' датума '+scopeLabel+'.'+(unmapped?' За '+unmapped+' часова није пронађен термин; постојећи датум је сачуван.':'')+(conflicts?' За '+conflicts+' часова распоред се није слагао са сачуваним датумом, па датум није мењан.':'')+(scope==='month'&&keptOutsideMonth?' Датуми ван изабраног месеца нису мењани.':''));
+ alert('Проверено је '+updated+' датума '+scopeLabel+'.'+(unmapped?' За '+unmapped+' часова није пронађен термин; постојећи датум је сачуван.':'')+(scope==='month'&&keptOutsideMonth?' Датуми ван изабраног месеца нису мењани.':''));
 }
 function clearSubjectUnitTitles(){
  const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
