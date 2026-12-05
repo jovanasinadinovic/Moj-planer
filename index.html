@@ -2919,6 +2919,7 @@ function rebuildSubjectUnitsFromRegularTimetable(){
 function auditDashboardConnections(){
  if(localStorage.getItem(DASHBOARD_DATE_SLOTS_SYNC_VERSION)!=='yes'){
   syncMissingDashboardDateSlotsForAllSubjects();
+  renderSubjects();
  }
  let syncReport=null;
  try{syncReport=JSON.parse(localStorage.getItem('moj-planer-dashboard-sync-v4-report')||'null')}catch{}
@@ -2938,18 +2939,20 @@ function auditDashboardConnections(){
    rows.length<slots.length?'НЕДОСТАЈУ РЕДОВИ':
    mapped<rows.length?'ДЕО РЕДОВА НИЈЕ ПОВЕЗАН':'У РЕДУ';
   return subject.className+' · '+subject.name+
-   '\\nФонд: '+subject.hours+' · Dashboard: '+slots.length+
+   '\nФонд: '+subject.hours+' · Dashboard: '+slots.length+
    ' · Евиденција: '+rows.length+' · Повезано: '+mapped+
-   ' · Разлика фонда: '+(delta>0?'+':'')+delta+'\\nСтатус: '+state;
+   ' · Разлика фонда: '+(delta>0?'+':'')+delta+'\nСтатус: '+state;
  });
- alert('ДЕТАЉНА ПРОВЕРА ПОВЕЗИВАЊА\\n\\n'+
+ alert('ДЕТАЉНА ПРОВЕРА ПОВЕЗИВАЊА\n\n'+
   (syncReport?
    'Последња провера: уклоњено празних старих аутоматских редова '+syncReport.removedTotal+
    ', додато јединствених термина '+syncReport.addedTotal+
-   ', прескочено дупликата задужења '+syncReport.duplicateAssignmentsRemoved+'.\\n':
-   'Аутоматско повезивање није покренуто — провери да ли су термини распореда учитани.\\n')+
+   ', прескочено дупликата задужења '+syncReport.duplicateAssignmentsRemoved+'.\n':
+   'Аутоматско повезивање није покренуто — провери да ли су термини распореда учитани.\n')+
   'Тренутно дуплих недељних задужења: '+duplicateCount+
-  '\\n\\n'+lines.join('\\n\\n'));
+  (syncReport&&syncReport.warnings&&syncReport.warnings.length?
+   '\n\nУПОЗОРЕЊА:\n'+syncReport.warnings.join('\n'):'')+
+  '\n\n'+lines.join('\n\n'));
 }
 function backToSubjects(){selectedSubjectId=null;renderSubjects();}
 function setUnitFilter(value){activeUnitFilter=value;subjectUnitVisibleCount=50;renderSubjectUnitTable();}
