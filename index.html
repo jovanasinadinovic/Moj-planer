@@ -1926,11 +1926,11 @@ function getCurriculumScheduleIndex(){
   // curriculum rows, so the 68th Statika II-3 lesson can use the same timetable.
   // Keep timetable matching tied to the original calendar-row sequence.
   // The editable register number is presentation data and must never move a lesson date.
-  const baseRows=notionLessonRows2026_27[subjectName]||[];
-  const addedRows=extraSubjectUnits[subjectName]||[];
-  // When the register has been rebuilt from the Dashboard timetable, its new
-  // regular-timetable rows replace the archived base rows for occurrence mapping.
-  // Hidden archived rows must not consume the first N calendar occurrences.
+  const baseRows=(notionLessonRows2026_27[subjectName]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true);
+  const addedRows=(extraSubjectUnits[subjectName]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true);
+  // A full rebuild replaces archived base rows with generated timetable rows.
+  // A supplemental dashboard-date sync keeps visible base lesson titles and adds
+  // only the calendar slots that were missing from those existing lesson rows.
   const hasTimetableRows=addedRows.some(row=>row.source==='regular-timetable');
   const sourceRows=hasTimetableRows?addedRows.filter(row=>row.source==='regular-timetable'):[...baseRows,...addedRows];
   const rows=sourceRows.map((row,index)=>{
@@ -2074,6 +2074,86 @@ function getCurriculumScheduleIndex(){
  curriculumScheduleIndexCache={byLessonId,byOccurrence,trackMetaByLessonId};
  return curriculumScheduleIndexCache;
 }
+// Add every missing regular Dashboard date slot to every scheduled subject.
+// Existing lesson titles, statuses, types and dates are kept; only absent calendar
+// slots receive a new blank row for the teacher to fill in.
+const DASHBOARD_DATE_SLOTS_SYNC_VERSION='dashboard-date-slots-all-subjects-v1';
+function syncMissingDashboardDateSlotsForAllSubjects(){
+ if(localStorage.getItem(DASHBOARD_DATE_SLOTS_SYNC_VERSION)==='yes')return;
+ if(!weeklyAssignments.length||!scheduleClasses.length)return;
+ const currentIndex=getCurriculumScheduleIndex();
+ const represented=new Set(Object.keys(currentIndex.byOccurrence||{}));
+ const existingRows=[
+  ...Object.values(notionLessonRows2026_27).flat(),
+  ...Object.values(extraSubjectUnits).flat()
+ ];
+ existingRows.forEach(row=>{
+  if(unitOverrides[row.id]?.hiddenFromSubjectList===true)return;
+  if(row.assignmentId&&row.date&&row.periodId)
+   represented.add(row.assignmentId+'|'+row.date+'|'+row.periodId);
+ });
+ const subjectsByClass=notionSubjects2026_27;
+ const addedBySubject={},countsBySubject={};
+ const periodById=new Map(timetablePeriods.map(period=>[period.id,period]));
+ for(let date=parse(schoolYear.start);key(date)<=schoolYear.end;date=plus(date,1)){
+  const dateKey=key(date);
+  if(schoolDayInfo(dateKey).type!=='working')continue;
+  const regime=getScheduleRegime(dateKey);if(!regime)continue;
+  const weekday=getEffectiveTimetableWeekday(dateKey);
+  if(weekday<0||weekday>4)continue;
+  for(const assignment of weeklyAssignments){
+   if(assignment.parity!==regime.parity)continue;
+   const card=getClassCard(assignment.classId);
+   const period=periodById.get(assignment.periodId);
+   if(!card||!period)continue;
+   const subject=subjectsByClass.find(item=>
+    curriculumClassKey(item.className)===curriculumClassKey(card.group)&&
+    curriculumSubjectKey(item.name)===curriculumSubjectKey(card.subject)
+   );
+   if(!subject)continue;
+   const mode=getCurriculumCardType(card);
+   let expectedDay=Number(assignment.day);
+   // II-3 Statika has a confirmed parity-specific teaching flow. Keep the
+   // exact same rule as the live lesson-to-Dashboard date index.
+   if(subject.id==='statika-2-3'){
+    if(regime.parity==='neparni')expectedDay=mode==='theory'?1:mode==='practice'?3:expectedDay;
+    else if(regime.parity==='parni')expectedDay=mode==='theory'?4:mode==='practice'?2:expectedDay;
+   }
+   if(expectedDay!==weekday)continue;
+   if(isClassOnBlockDate(dateKey,card.group,card.groupName))continue;
+   const slotKey=assignment.id+'|'+dateKey+'|'+assignment.periodId;
+   if(represented.has(slotKey))continue;
+   represented.add(slotKey);
+   const type=mode==='theory'?'Предавање':mode==='practice'?'Вежбе':(String(card.groupName||'').trim()?'Вежбе':'Предавање');
+   const subjectKey=subject.notionSubject;
+   if(!Array.isArray(extraSubjectUnits[subjectKey]))extraSubjectUnits[subjectKey]=[];
+   const id='dashboard-date-'+assignment.id+'-'+dateKey+'-'+assignment.periodId;
+   const already=extraSubjectUnits[subjectKey].some(row=>row.id===id);
+   if(already)continue;
+   const row={
+    id,order:'',date:dateKey,title:'',type,
+    group:card.groupName||'Цело одељење',status:'Планирано',
+    module:'',notes:'',period:Number(String(assignment.periodId).replace(/^[A-Z]/,''))||9999,
+    periodId:assignment.periodId,source:'dashboard-date-sync',
+    assignmentId:assignment.id
+   };
+   extraSubjectUnits[subjectKey].push(row);
+   countsBySubject[subjectKey]=(countsBySubject[subjectKey]||0)+1;
+  }
+ }
+ const addedTotal=Object.values(countsBySubject).reduce((sum,n)=>sum+n,0);
+ if(addedTotal)saveExtraSubjectUnits();
+ curriculumScheduleIndexCache=null;
+ localStorage.setItem(DASHBOARD_DATE_SLOTS_SYNC_VERSION,'yes');
+ if(addedTotal){
+  const summary=notionSubjects2026_27
+   .filter(subject=>countsBySubject[subject.notionSubject])
+   .map(subject=>subject.className+' · '+subject.name+': +'+countsBySubject[subject.notionSubject])
+   .join('\n');
+  setTimeout(()=>alert('Из Dashboard-а су додати сви недостајући датуми за редовну наставу.\n\nДодато празних термина: '+addedTotal+'\n\n'+summary+'\n\nПостојеће наставне јединице и њихови називи нису брисани. Сада можеш да уносиш називе у празне редове.'),250);
+ }
+}
+syncMissingDashboardDateSlotsForAllSubjects();
 function getCurriculumUnitsForOccurrence(assignmentId,date,periodId){
  const ids=getCurriculumScheduleIndex().byOccurrence[assignmentId+"|"+date+"|"+periodId]||[];
  return ids.map(id=>findUnit(id)?.row).filter(Boolean);
