@@ -1915,10 +1915,19 @@ function getCurriculumScheduleIndex(){
     originalOccurrences.sort(sortOccurrences);
     occurrences.sort(sortOccurrences);
     const claimedOccurrenceIndexes=new Set();
-    for(const row of [...track.rows].sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0))){
+    // The register's lesson number is shared by a lecture/practice pair.
+    // It is NOT the zero-based position inside each independent timetable track:
+    // e.g. theory has no row 16 when practice has the III-module systematization.
+    // Assign a continuous occurrence index within each group + lesson-type track.
+    const orderedTrackRows=[...track.rows].sort((a,b)=>
+     (Number(a.order)||0)-(Number(b.order)||0)||
+     String(a.id).localeCompare(String(b.id))
+    );
+    for(let trackRowIndex=0;trackRowIndex<orderedTrackRows.length;trackRowIndex++){
+     const row=orderedTrackRows[trackRowIndex];
      const ordinal=Number(row.order);
      if(!Number.isInteger(ordinal)||ordinal<1)continue;
-     const baseIndex=ordinal-1;
+     const baseIndex=trackRowIndex;
      const offset=Number(unitOverrides[row.id]?.scheduleOccurrenceOffset||0);
      const preferredIndex=baseIndex+offset;
      let occurrenceIndex=preferredIndex;
