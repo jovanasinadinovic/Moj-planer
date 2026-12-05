@@ -2237,13 +2237,13 @@ function handleSubjectUnitsPaste(event){
  event.preventDefault();
  const headers=matrix[0].map(normalizePastedHeader);
  const aliases={
-  order:['br','broj','redni broj','redni br','no','number'],
-  date:['datum','date','dan'],
-  title:['nastavna jedinica','naziv nastavne jedinice','naziv','naslov','title','name','lesson','lesson title'],
-  type:['tip casa','tip','vrsta casa','type','lesson type'],
-  group:['grupa','odeljenje','odeljenje grupa','group','class'],
-  status:['status','stanje'],
-  module:['modul','oblast','nastavna oblast','module','topic']
+  order:['br','broj','redni broj','redni br','no','number','редни број','број'],
+  date:['datum','date','dan','датум'],
+  title:['nastavna jedinica','naziv nastavne jedinice','naziv','naslov','title','name','lesson','lesson title','наставна јединица','назив наставне јединице','назив','наслов'],
+  type:['tip casa','tip','vrsta casa','type','lesson type','тип часа','тип','врста часа'],
+  group:['grupa','odeljenje','odeljenje grupa','group','class','група','одељење','разред'],
+  status:['status','stanje','статус','стање'],
+  module:['modul','oblast','nastavna oblast','module','topic','модул','област','наставна област']
  };
  const headerMap={};headers.forEach((h,index)=>{for(const [field,names] of Object.entries(aliases)){if(names.includes(h))headerMap[field]=index;}});
  const hasHeader=Object.keys(headerMap).length>0;
