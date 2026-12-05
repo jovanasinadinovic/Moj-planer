@@ -833,7 +833,7 @@ function saveScheduleDayOverride(dateKey,value){
  else{const weekday=Number(value);if(!Number.isInteger(weekday)||weekday<0||weekday>6)return;scheduleDayOverrides[dateKey]=weekday;}
  scheduleDayOverridesStore[schoolYear.label]=scheduleDayOverrides;
  localStorage.setItem('moj-planer-schedule-day-overrides',JSON.stringify(scheduleDayOverridesStore));
- curriculumScheduleIndexCache=null;renderSchoolCalendar();
+ curriculumScheduleIndexCache=null;render();
 }
 function shiftRegimesForNewYear(sourceLabel,newStart,newEnd){
  const source=scheduleRegimesStore[sourceLabel]||[];if(!source.length)return [];
