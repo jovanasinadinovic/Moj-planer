@@ -2038,11 +2038,11 @@ function getCurriculumScheduleIndex(){
       const assignmentCandidates=occurrences
        .map((item,index)=>({item,index}))
        .filter(x=>x.item.assignmentId===row.assignmentId);
-      const preferredDate=override.dateManuallySet===true&&override.date?override.date:row.date;
-      const exact=assignmentCandidates.find(x=>x.item.date===preferredDate&&!claimedOccurrenceIndexes.has(x.index));
+      // Dashboard owns the date for regular timetable rows. Ignore stale dates
+      // copied into the row by an earlier import or auto-fill; walk this assignment's
+      // real occurrences from the first teaching week of the school year.
       const sequenceCandidate=assignmentCandidates[assignmentOrdinal];
-      if(exact)occurrenceIndex=exact.index;
-      else if(sequenceCandidate&&!claimedOccurrenceIndexes.has(sequenceCandidate.index))occurrenceIndex=sequenceCandidate.index;
+      if(sequenceCandidate&&!claimedOccurrenceIndexes.has(sequenceCandidate.index))occurrenceIndex=sequenceCandidate.index;
       else{
        const nextAvailable=assignmentCandidates.find(x=>!claimedOccurrenceIndexes.has(x.index));
        occurrenceIndex=nextAvailable?nextAvailable.index:-1;
@@ -2559,8 +2559,8 @@ function importSubjectUnits(event){
    const importedTypeMap={'predavanje':'Предавање','предавање':'Предавање','obrada':'Предавање','обрада':'Предавање','vezbe':'Вежбе','вежбе':'Вежбе','vezba':'Вежбе','вежба':'Вежбе','provera':'Провера','провера':'Провера','sistematizacija':'Систематизација','систематизација':'Систематизација'};
    imported.forEach(item=>{if(item.type&&!importedTypeMap[String(item.type).trim().toLocaleLowerCase('sr-RS')])throw new Error('Непознат тип часа у реду '+item.line+': „'+item.type+'“. Дозвољено: Обрада/Предавање, Вежбе, Провера, Систематизација.');});
    const rows=subjectUnits(subject.notionSubject).map((row,index)=>({...row,__index:index}));
-   const allRowsAreDashboardGenerated=rows.length>0&&rows.every(row=>row.source==='regular-timetable'&&row.assignmentId);
-   if(allRowsAreDashboardGenerated){
+   const allRowsHaveDashboardAssignment=rows.length>0&&rows.every(row=>row.assignmentId);
+   if(allRowsHaveDashboardAssignment){
     // The generated card array was created chronologically from schoolYear.start.
     // Preserve that order, including cards whose display date has not resolved yet.
     rows.sort((a,b)=>a.__index-b.__index);
