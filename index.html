@@ -193,6 +193,11 @@
 .unit-clear-title-button{color:#9a6258!important}
 .unit-clear-order-button{color:#627b9a!important}
 .unit-fill-series-button{color:#527f63!important;background:#f3f8f4!important;border-color:#d8e8dc!important}
+.unit-bulk-bar #copySelectedUnitsButton{border:1px solid #cbd9e8;border-radius:7px;padding:7px 10px;background:#edf3fa;color:#496c92;font:700 10px Manrope;cursor:pointer}
+.unit-bulk-bar #copySelectedUnitsButton:hover{background:#e2edf8}
+.unit-row-clickable{user-select:none;touch-action:pan-y}
+.unit-title-inline{user-select:text}
+
 .unit-order-input{width:42px;max-width:100%;height:28px;border:1px solid #e2e7ed;border-radius:6px;background:#fff;color:#718096;text-align:center;font:600 11px Manrope;padding:2px;appearance:textfield}
 .unit-order-input::-webkit-inner-spin-button,.unit-order-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .unit-order-input:focus{outline:2px solid #9db7d344;border-color:#9db7d3}
@@ -2186,8 +2191,30 @@ function loadMoreSubjectUnits(){subjectUnitVisibleCount+=50;renderSubjectUnitTab
 function toggleUnitSelection(id){if(selectedUnitIds.has(id))selectedUnitIds.delete(id);else selectedUnitIds.add(id);renderSubjectUnitTable();}
 function handleUnitRowClick(event,id){if(suppressUnitRowClick){suppressUnitRowClick=false;return;}if(event.target.closest('button,input,select'))return;toggleUnitSelection(id);}
 function beginUnitDrag(event,id){if(event.button!==0||event.target.closest('button,input,select'))return;unitDragActive=true;unitDragStartId=id;unitDragMoved=false;window.addEventListener('pointerup',endUnitDrag,{once:true});}
-function extendUnitDrag(id){if(!unitDragActive||id===unitDragStartId)return;unitDragMoved=true;selectedUnitIds.add(unitDragStartId);selectedUnitIds.add(id);document.querySelector('[data-unit-id="'+unitDragStartId+'"]')?.classList.add('unit-selected');document.querySelector('[data-unit-id="'+id+'"]')?.classList.add('unit-selected');updateUnitBulkBar();}
+function extendUnitDrag(id){
+ if(!unitDragActive||id===unitDragStartId)return;
+ const visibleRows=Array.from(document.querySelectorAll('#subjectUnitTable tr[data-unit-id]'));
+ const startIndex=visibleRows.findIndex(row=>row.dataset.unitId===unitDragStartId);
+ const currentIndex=visibleRows.findIndex(row=>row.dataset.unitId===id);
+ if(startIndex<0||currentIndex<0)return;
+ unitDragMoved=true;
+ const from=Math.min(startIndex,currentIndex),to=Math.max(startIndex,currentIndex);
+ selectedUnitIds.clear();
+ visibleRows.slice(from,to+1).forEach(row=>selectedUnitIds.add(row.dataset.unitId));
+ visibleRows.forEach(row=>row.classList.toggle('unit-selected',selectedUnitIds.has(row.dataset.unitId)));
+ updateUnitBulkBar();
+}
 function endUnitDrag(){if(!unitDragActive)return;if(unitDragMoved)suppressUnitRowClick=true;unitDragActive=false;unitDragStartId=null;unitDragMoved=false;updateUnitBulkBar();}
+async function copySelectedUnits(){
+ const ids=[...selectedUnitIds];if(!ids.length)return;
+ const rows=Array.from(document.querySelectorAll('#subjectUnitTable tr[data-unit-id]')).filter(row=>selectedUnitIds.has(row.dataset.unitId)).map(row=>findUnit(row.dataset.unitId)?.row).filter(Boolean);
+ const tsv=rows.map(row=>[row.order??'',row.date||'',row.title||'',row.type||'',row.group||'',row.status||'',row.module||''].map(value=>String(value).replace(/[\\t\\r\\n]+/g,' ')).join('\\t')).join('\\n');
+ try{
+  if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(tsv);
+  else{const area=document.createElement('textarea');area.value=tsv;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw new Error('Clipboard copy failed');}
+  const button=document.getElementById('copySelectedUnitsButton');if(button){const old=button.textContent;button.textContent='Копирано!';setTimeout(()=>{if(button.isConnected)button.textContent=old;},1400);}
+ }catch(error){alert('Копирање није успело. Провери дозволу за clipboard у прегледачу.');}
+}
 function updateUnitBulkBar(){const bar=document.getElementById('unitBulkBar');if(!bar)return;bar.hidden=!selectedUnitIds.size;const count=bar.querySelector('[data-selected-count]');if(count)count.textContent=selectedUnitIds.size;}
 function clearUnitSelection(){selectedUnitIds.clear();renderSubjectUnitTable();}
 function hideSelectedUnits(){
@@ -2251,7 +2278,7 @@ function renderSubjectUnitTable(){
   return `<section class="unit-status-section"><button class="unit-section-heading ${g.css}" aria-expanded="${open}" onclick="toggleUnitSectionOpen('${selectedSubjectId}','${g.key}')"><span class="unit-section-chevron ${open?'open':''}">›</span><span class="unit-section-label">${g.label}</span><span class="unit-section-count">${rows.length}</span><span class="unit-section-hint">${open?'Сакриј':'Прикажи'}</span></button>${open?`<div class="unit-table-meta">Укупно ${rows.length} јединица</div>${sectionBulkBar}<div class="unit-table-scroll"><table class="unit-table"><thead><tr><th>Бр.</th><th>Датум</th><th>Наставна јединица</th><th>Тип часа</th><th>Група</th><th>Статус</th></tr></thead><tbody>${rowHtml}</tbody></table></div>`:''}</section>`;
  };
  const target=document.getElementById('subjectUnitTable');if(!target)return;
- const bulkBar='<div class="unit-bulk-bar" id="unitBulkBar" '+(selectedUnitIds.size?'':'hidden')+'><strong><span data-selected-count>'+selectedUnitIds.size+'</span> изабрано</strong><select id="bulkUnitStatus"><option value="__keep__">Не мењај статус</option><option value="Планирано">Планирано</option><option value="Одржано">Одржано</option><option value="Померање">Померање</option><option value="Отказано">Отказано</option><option value="">Без статуса</option></select><select id="bulkUnitType"><option value="">Не мењај тип часа</option>'+['Теорија','Вежбе','Провера','Систематизација','Практична','Блок','Комбиновано'].map(v=>'<option value="'+v+'">'+v+'</option>').join('')+'</select><input id="bulkUnitGroup" placeholder="Нова група (опционо)"><input id="bulkUnitModule" placeholder="Нова област (опционо)"><button class="primary" onclick="applySelectedUnitEdits()">Примени измене</button><button type="button" class="unit-bulk-delete" onclick="hideSelectedUnits()">Уклони из евиденције</button><button class="unit-clear-selection" onclick="clearUnitSelection()">Поништи</button></div>';
+ const bulkBar='<div class="unit-bulk-bar" id="unitBulkBar" '+(selectedUnitIds.size?'':'hidden')+'><strong><span data-selected-count>'+selectedUnitIds.size+'</span> изабрано</strong><button type="button" id="copySelectedUnitsButton" onclick="copySelectedUnits()">Копирај редове</button><select id="bulkUnitStatus"><option value="__keep__">Не мењај статус</option><option value="Планирано">Планирано</option><option value="Одржано">Одржано</option><option value="Померање">Померање</option><option value="Отказано">Отказано</option><option value="">Без статуса</option></select><select id="bulkUnitType"><option value="">Не мењај тип часа</option>'+['Теорија','Вежбе','Провера','Систематизација','Практична','Блок','Комбиновано'].map(v=>'<option value="'+v+'">'+v+'</option>').join('')+'</select><input id="bulkUnitGroup" placeholder="Нова група (опционо)"><input id="bulkUnitModule" placeholder="Нова област (опционо)"><button class="primary" onclick="applySelectedUnitEdits()">Примени измене</button><button type="button" class="unit-bulk-delete" onclick="hideSelectedUnits()">Уклони из евиденције</button><button class="unit-clear-selection" onclick="clearUnitSelection()">Поништи</button></div>';
  const loadMore=filtered.length>visible.length?'<div class="unit-load-more-wrap"><span>Приказано '+visible.length+' од '+filtered.length+'</span><button class="unit-load-more" onclick="loadMoreSubjectUnits()">Учитај још</button></div>':'<div class="unit-load-more-wrap"><span>Приказано '+filtered.length+' од '+filtered.length+'</span></div>';
  target.innerHTML=filtered.length?groups.map(renderGroup).join('')+loadMore:'<div class="unit-empty">Нема наставних јединица које одговарају изабраном филтеру.</div>';
 }
