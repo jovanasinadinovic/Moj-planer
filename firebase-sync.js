@@ -9,12 +9,20 @@
     messagingSenderId: "67545890641",
     appId: "1:67545890641:web:3c54c2a041d4be391e9d70"
   };
-  const KEYS = [
+  const REQUIRED_KEYS = [
     'moj-planer-school-years','moj-planer-active-year','moj-planer-schedule-regimes',
     'moj-planer-timetables','moj-planer-classes','moj-planer-class-cards',
     'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries',
     'moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-block-periods'
   ];
+  // Optional stores were added in later planner versions. Keep them in cloud
+  // snapshots without making older complete backups fail validation.
+  const OPTIONAL_KEYS = [
+    'moj-planer-extra-subject-units','moj-planer-duties',
+    'moj-planer-school-day-status-overrides','moj-planer-schedule-day-overrides',
+    'moj-planer-unit-sort-preferences'
+  ];
+  const KEYS = [...REQUIRED_KEYS,...OPTIONAL_KEYS];
   const SYNC_FLAG = 'moj-planer-cloud-sync-enabled';
   let auth, db, user = null, mode = null, applyingCloud = false, unsubscribe = null, saveTimer = null;
   const $ = (id) => document.getElementById(id);
@@ -26,9 +34,11 @@
     if (!data || data.type !== 'moj-planer-full-backup' || !data.storage || typeof data.storage !== 'object') {
       throw new Error('Ovo nije prepoznata JSON rezervna kopija Moj planera.');
     }
-    const missing = KEYS.filter(k => typeof data.storage[k] !== 'string');
+    const missing = REQUIRED_KEYS.filter(k => typeof data.storage[k] !== 'string');
     if (missing.length) throw new Error('Kopija nema sve potrebne podatke (' + missing.join(', ') + ').');
-    return data.storage;
+    const storage = { ...data.storage };
+    OPTIONAL_KEYS.forEach(k => { if (typeof storage[k] !== 'string') storage[k] = null; });
+    return storage;
   }
   function showChooser(cloudData) {
     const overlay = $('overlay');
