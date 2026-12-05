@@ -1932,9 +1932,7 @@ function getCurriculumScheduleIndex(){
      if(dayIndex<5&&schoolDayInfo(date).type==="working"){
       const regime=getScheduleRegime(date);
       if(regime){
-       for(const assignment of assignments){
-        if(assignment.parity!==regime.parity)continue;
-        const subjectSetting=getSubjectScheduleSetting(subject.id);
+       const subjectSetting=getSubjectScheduleSetting(subject.id);
         const configuredDays=subjectSetting&&Array.isArray(subjectSetting[regime.parity]?.[track.mode])?subjectSetting[regime.parity][track.mode]:null;
         const parityAssignments=assignments.filter(item=>item.parity===regime.parity);
         let dayAssignments;
@@ -1953,7 +1951,6 @@ function getCurriculumScheduleIndex(){
          const card=getClassCard(dayAssignment.classId);
          if(!isClassOnBlockDate(date,card?.group,card?.groupName))occurrences.push(occurrence);
         }
-       }
       }
      }
      current=plus(current,1);
