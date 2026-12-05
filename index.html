@@ -2115,7 +2115,7 @@ function getCurriculumScheduleIndex(){
 // Add every missing regular Dashboard date slot to every scheduled subject.
 // Existing lesson titles, statuses, types and dates are kept; only absent calendar
 // slots receive a new blank row for the teacher to fill in.
-const DASHBOARD_DATE_SLOTS_SYNC_VERSION='dashboard-date-slots-all-subjects-v2';
+const DASHBOARD_DATE_SLOTS_SYNC_VERSION='dashboard-date-slots-all-subjects-v3';
 function syncMissingDashboardDateSlotsForAllSubjects(){
  if(localStorage.getItem(DASHBOARD_DATE_SLOTS_SYNC_VERSION)==='yes')return;
  if(!weeklyAssignments.length||!scheduleClasses.length)return;
