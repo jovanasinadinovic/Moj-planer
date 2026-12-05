@@ -1798,6 +1798,10 @@ if(!localStorage.getItem(STATIKA_II3_SEQUENCE_V5)){
 }
 
 
+const timetablePeriods=[
+ {id:'A1',start:'07:30',duration:45},{id:'A2',start:'08:20',duration:45},{id:'A3',start:'09:20',duration:45},{id:'A4',start:'10:10',duration:45},{id:'A5',start:'11:05',duration:45},{id:'A6',start:'11:55',duration:45},{id:'A7',start:'12:45',duration:35},
+ {id:'B1',start:'13:30',duration:45},{id:'B2',start:'14:20',duration:45},{id:'B3',start:'15:20',duration:45},{id:'B4',start:'16:10',duration:45},{id:'B5',start:'17:05',duration:45},{id:'B6',start:'17:55',duration:45},{id:'B7',start:'18:45',duration:35}
+];
 let curriculumScheduleIndexCache=null;
 function curriculumNormalize(value){
  const cyr={а:"a",б:"b",в:"v",г:"g",д:"d",ђ:"dj",е:"e",ж:"z",з:"z",и:"i",ј:"j",к:"k",л:"l",љ:"lj",м:"m",н:"n",њ:"nj",о:"o",п:"p",р:"r",с:"s",т:"t",ћ:"c",у:"u",ф:"f",х:"h",ц:"c",ч:"c",џ:"dz",ш:"s"};
@@ -2886,10 +2890,7 @@ function createSchoolYear(e,sourceLabel){
  // All previously entered lesson instances stay attached to their original dates/year; the new timetable starts as a separate weekly template.
  saveSchoolYears();saveTimetable();saveScheduleBuilder();saveScheduleRegimes();saveBlockPeriods();closeModal();activeDate=parse(start);schoolSelectedDate=start;activeNav='Raspored';document.getElementById('crumb').textContent='Raspored';navRender();render();
 }
-const timetablePeriods=[
- {id:'A1',start:'07:30',duration:45},{id:'A2',start:'08:20',duration:45},{id:'A3',start:'09:20',duration:45},{id:'A4',start:'10:10',duration:45},{id:'A5',start:'11:05',duration:45},{id:'A6',start:'11:55',duration:45},{id:'A7',start:'12:45',duration:35},
- {id:'B1',start:'13:30',duration:45},{id:'B2',start:'14:20',duration:45},{id:'B3',start:'15:20',duration:45},{id:'B4',start:'16:10',duration:45},{id:'B5',start:'17:05',duration:45},{id:'B6',start:'17:55',duration:45},{id:'B7',start:'18:45',duration:35}
-];
+
 const timetableDays=['Ponedeljak','Utorak','Sreda','Četvrtak','Petak'];
 const timelineStart=450,timelineScale=1.2,timelineHeight=850;
 function timeToMinutes(t){const [h,m]=t.split(':').map(Number);return h*60+m;}
