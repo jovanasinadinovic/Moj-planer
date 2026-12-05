@@ -825,6 +825,29 @@ button.schedule-event.schedule-event.meeting-entry small{
 .annual-block-chip{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:3px;padding:2px 3px;background:#f3eee4;color:#9a7a4c;font-size:7px;text-align:left}
 @media(max-width:1050px){.annual-months-grid{grid-template-columns:1fr}}
 @media(max-width:650px){.annual-overview-intro{display:block}.annual-overview-actions{margin-top:12px;min-width:0}.annual-overview-summary{grid-template-columns:1fr}.annual-day{min-height:90px;padding:3px 2px}.annual-event-name,.annual-event-time{font-size:6px}.annual-overview-intro h1{font-size:22px}}
+
+/* Annual Dashboard lesson-count summary */
+.annual-subject-counts{margin-top:20px;overflow:hidden;border:1px solid #e7ecf1;border-radius:13px;background:#fff;box-shadow:0 2px 8px rgba(36,51,70,.025)}
+.annual-counts-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-bottom:1px solid #edf1f4}
+.annual-counts-head h2{margin:4px 0 0;color:#3c4b5d;font:800 17px Manrope}
+.annual-counts-head p{margin:5px 0 0;color:#85919f;font-size:10px;line-height:1.5}
+.annual-counts-total{display:flex;align-items:baseline;gap:7px;white-space:nowrap}
+.annual-counts-total b{font:800 24px Manrope;color:#536f92}
+.annual-counts-total span{font-size:9px;color:#8693a1}
+.annual-counts-scroll{width:100%;overflow-x:auto}
+.annual-counts-table{width:100%;border-collapse:collapse;min-width:560px;font-size:11px}
+.annual-counts-table th{padding:11px 15px;background:#fafbfd;color:#8491a0;text-align:left;font-size:9px;font-weight:700;letter-spacing:.04em}
+.annual-counts-table td{padding:10px 15px;border-top:1px solid #f0f2f5;color:#657386}
+.annual-counts-table tbody tr:hover{background:#fafbfd}
+.annual-count-class{display:inline-flex;min-width:43px;justify-content:center;padding:4px 7px;border-radius:6px;background:#f1f4f7;color:#536274;font-size:10px;font-weight:700}
+.annual-count-subject{display:inline-flex;align-items:center;gap:8px;color:#3f4e60;font-weight:600}
+.annual-count-subject i{width:7px;height:7px;flex:0 0 7px;border-radius:50%}
+.annual-count-value{color:#3f5f83;font:800 14px Manrope}
+.annual-count-empty{text-align:center;color:#939eaa!important;padding:19px!important}
+.annual-counts-table tfoot td{background:#fafbfd;border-top:1px solid #e9edf2;color:#536274;font-weight:700}
+.annual-counts-table tfoot td:last-child{text-align:left}
+.annual-counts-foot{padding:10px 15px;border-top:1px solid #edf1f4;color:#8995a3;font-size:9px;line-height:1.5}
+@media(max-width:650px){.annual-counts-head{align-items:flex-start}.annual-counts-total{flex-direction:column;gap:0;text-align:right}.annual-counts-table th,.annual-counts-table td{padding:9px 10px}}
 </style>
 </head>
 <body>
@@ -3838,9 +3861,26 @@ function renderAnnualOverview(){
    curriculumSubjectKey(card.subject)===curriculumSubjectKey(subject.name)
   )
  );
- const selectedLabel=annualSubjectFilter==='all'?'Сви предмети':
-  (availableSubjects.find(x=>x.id===annualSubjectFilter)?.className+' · '+
-   (availableSubjects.find(x=>x.id===annualSubjectFilter)?.name||''));
+ // Count the exact teaching events displayed by the Dashboard for the full school year.
+ // Calendar obligations/meetings are not lesson periods and are excluded.
+ const dashboardCounts=new Map();
+ availableSubjects.forEach(subject=>dashboardCounts.set(subject.id,{subject,count:0}));
+ allEvents.filter(item=>!item.calendarEntry).forEach(item=>{
+  const subject=availableSubjects.find(candidate=>
+   curriculumClassKey(candidate.className)===curriculumClassKey(item.group)&&
+   curriculumSubjectKey(candidate.name)===curriculumSubjectKey(item.subject)
+  );
+  if(subject){
+   const current=dashboardCounts.get(subject.id)||{subject,count:0};
+   current.count++;
+   dashboardCounts.set(subject.id,current);
+  }
+ });
+ const dashboardCountRows=[...dashboardCounts.values()]
+  .filter(entry=>annualSubjectFilter==='all'||entry.subject.id===annualSubjectFilter)
+  .sort((a,b)=>a.subject.className.localeCompare(b.subject.className,'sr',{numeric:true})||
+   a.subject.name.localeCompare(b.subject.name,'sr'));
+ const dashboardCountTotal=dashboardCountRows.reduce((sum,entry)=>sum+entry.count,0);
  document.getElementById('mainContent').innerHTML=`<div class="content annual-overview">
   <div class="annual-overview-intro">
    <div><div class="eyebrow">НАСТАВА · ШКОЛСКА ГОДИНА ${esc(schoolYear.label)}</div>
@@ -3862,6 +3902,27 @@ function renderAnnualOverview(){
   </div>
   <div class="annual-overview-note"><span>ⓘ</span> Приказ користи исте датуме, парност, блок-изузетке и повезане наставне јединице као Dashboard. Клик на час отвара његов детаљ, а клик на датум отвара дневни приказ Dashboard-а.</div>
   <div class="annual-months-grid">${monthsList.map(renderAnnualMonth).join('')}</div>
+  <section class="annual-subject-counts">
+   <header class="annual-counts-head">
+    <div><div class="annual-month-kicker">ПРЕГЛЕД ФОНДА</div><h2>Број часова по предметима</h2>
+     <p>Број стварних наставних термина који се приказују на Dashboard-у током школске године.</p>
+    </div>
+    <div class="annual-counts-total"><b>${dashboardCountTotal}</b><span>часова у приказу</span></div>
+   </header>
+   <div class="annual-counts-scroll">
+    <table class="annual-counts-table">
+     <thead><tr><th>Одељење</th><th>Предмет</th><th>Годишњи фонд</th><th>Термини на Dashboard-у</th></tr></thead>
+     <tbody>${dashboardCountRows.map(entry=>`<tr>
+      <td><span class="annual-count-class">${esc(entry.subject.className)}</span></td>
+      <td><span class="annual-count-subject"><i style="background:${entry.subject.color}"></i>${esc(entry.subject.name)}</span></td>
+      <td>${Number(entry.subject.hours)||0}</td>
+      <td><b class="annual-count-value">${entry.count}</b></td>
+     </tr>`).join('')||'<tr><td colspan="4" class="annual-count-empty">Нема предмета за изабрани филтер.</td></tr>'}</tbody>
+     <tfoot><tr><td colspan="3">Укупно за приказане предмете</td><td><b>${dashboardCountTotal}</b></td></tr></tfoot>
+    </table>
+   </div>
+   <div class="annual-counts-foot">Састанци, обавезе и други календарски уноси нису урачунати као наставни часови. Филтер предмета изнад примењује се и на ову табелу.</div>
+  </section>
  </div>`;
 }
 function render(){if(activeNav==='Podešavanja'){renderSettings();return;}if(activeNav==='Školske godine'){renderSchoolYears();return;}if(activeNav==='Režimi rasporeda'){renderRegimes();return;}if(activeNav==='Raspored'){renderScheduleManager();return;}if(activeNav==='Školski kalendar'){schoolCalendarTab='calendar';renderSchoolCalendar();return;}if(activeNav==='Blok nastava'){schoolCalendarTab='blocks';renderBlockCalendar();return;}if(activeNav==='Nastavne jedinice'){if(selectedUnitId)renderLessonPage();else if(selectedSubjectId)renderSubjectDetail();else renderSubjects();return;}if(activeNav==='Godišnji pregled'){renderAnnualOverview();return;}if(activeNav!=='Dashboard'){document.getElementById('mainContent').innerHTML=`<div class="placeholder"><div class="eyebrow">MOJ PLANER</div><h1>${esc(activeNav)}</h1><p>Ovaj modul je predviđen u specifikaciji aplikacije. Trenutno radimo prvi Dashboard prototip, a ostali moduli dolaze u narednim fazama.</p><button class="secondary" onclick="goNav('Dashboard')">← Nazad na Dashboard</button></div>`;return;}
