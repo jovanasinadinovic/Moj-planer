@@ -778,7 +778,7 @@ const timetablePeriods=[
 const PLANER_STORAGE_KEYS=[
  'moj-planer-school-years','moj-planer-active-year','moj-planer-schedule-regimes',
  'moj-planer-timetables','moj-planer-classes','moj-planer-class-cards',
- 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-extra-subject-units','moj-planer-block-periods','moj-planer-school-day-status-overrides'
+ 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-extra-subject-units','moj-planer-block-periods','moj-planer-school-day-status-overrides','moj-planer-schedule-day-overrides'
 ];
 const EMBEDDED_PLANER_DATA=window.__MOJ_PLANER_EMBEDDED__||null;
 if(EMBEDDED_PLANER_DATA&&EMBEDDED_PLANER_DATA.storage&&EMBEDDED_PLANER_DATA.exportId){
@@ -1975,7 +1975,7 @@ function getCurriculumScheduleIndex(){
     const isStatikaII3=subject.id==="statika-2-3";
     let current=parse(schoolYear.start),last=parse(schoolYear.end);
     while(current<=last){
-     const date=key(current),dayIndex=(current.getDay()+6)%7;
+     const date=key(current),dayIndex=getEffectiveTimetableWeekday(date);
      if(dayIndex<5&&schoolDayInfo(date).type==="working"){
       const regime=getScheduleRegime(date);
       if(regime){
