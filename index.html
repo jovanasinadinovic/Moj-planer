@@ -1057,8 +1057,11 @@ function previewSequenceShift(){
    return;
   }
   const rowsToMove=trackRows.filter(row=>Number(row.order)>=Number(startRow.order));
+  const oldStartDate=findUnit(startRow.id)?.row.date||startMeta.occurrences[startIndex]?.date||'';
+  const newStartDate=startMeta.occurrences[newIndex]?.date||'';
+  const trackDeltaDays=oldStartDate&&newStartDate?Math.round((parse(newStartDate)-parse(oldStartDate))/86400000):deltaDays;
   rowsToMove.forEach(row=>{affectedIds.add(row.id);});
-  changes.push({rows:rowsToMove,offset});
+  changes.push({rows:rowsToMove,offset,deltaDays:trackDeltaDays});
  }
  if(!changes.length||!affectedIds.size){alert('Nisu pronađene naredne nastavne jedinice za pomeranje.');return;}
  const subjectInfo=notionSubjects2026_27.find(x=>x.notionSubject===found.subject);
@@ -1069,8 +1072,8 @@ function previewSequenceShift(){
   for(const row of change.rows){
    const prior={...(next[row.id]||{})};
    prior.scheduleOccurrenceOffset=change.offset;
-   if(prior.dateManuallySet===true&&prior.date&&deltaDays){
-    const d=parse(prior.date);d.setDate(d.getDate()+deltaDays);prior.date=key(d);
+   if(prior.dateManuallySet===true&&prior.date&&change.deltaDays){
+    const d=parse(prior.date);d.setDate(d.getDate()+change.deltaDays);prior.date=key(d);
    }
    next[row.id]=prior;
   }
