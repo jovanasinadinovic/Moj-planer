@@ -2325,7 +2325,7 @@ function renderLessonPage(){
 function renderSubjects(){
  selectedSubjectId=null;selectedUnitId=null;
  const all=Object.keys(notionLessonRows2026_27).flatMap(subjectUnits),total=all.length,held=all.filter(x=>x.status==='Одржано').length,planned=all.filter(x=>x.status==='Планирано').length;
- document.getElementById('mainContent').innerHTML=`<div class="content"><div class="subjects-intro"><div><div class="eyebrow">НАСТАВА · ШКОЛСКА ГОДИНА ${esc(schoolYear.label)}</div><h1>Предмети</h1><p>Изабери предмет да видиш евиденцију наставних јединица.</p></div><div class="subjects-total"><div class="subject-summary"><b>${notionSubjects2026_27.length}</b><span>Активних предмета</span></div><div class="subject-summary"><b>${held}</b><span>Одржаних јединица</span></div><div class="subject-summary"><b>${planned}</b><span>Планираних јединица</span></div></div></div><div class="subjects-grid">${notionSubjects2026_27.map(s=>{const units=subjectUnits(s.notionSubject),h=units.filter(x=>x.status==='Одржано').length,p=units.filter(x=>x.status==='Планирано').length,o=units.filter(x=>!x.status).length;return `<button class="subject-card" style="--subject-accent:${s.color};--subject-tint:${s.background}" onclick="openSubject('${s.id}')"><div class="subject-card-top"><span class="subject-mark" style="background:${s.background};color:${s.color}">${s.icon}</span><span class="subject-class">${s.className} · ${s.hours} часова</span></div><h3>${esc(s.name)}</h3><span class="subject-mobile-code">${esc(s.name.trim().charAt(0).toUpperCase())}-${({'1':'I','2':'II','3':'III','4':'IV','5':'V','6':'VI','7':'VII','8':'VIII'}[s.className.split('-')[0]]||s.className.split('-')[0])}${esc(s.className.split('-')[1]||'')}</span><div class="subject-hours">Школска година 2026/27</div><div class="subject-counts"><span class="subject-count"><b>${h}</b> Одржано</span><span class="subject-count"><b>${p}</b> Планирано</span>${o?`<span class="subject-count"><b>${o}</b> Без статуса</span>`:''}<span class="subject-open">›</span></div></button>`;}).join('')}</div><div class="subject-empty-note">Укупно ${total} наставних јединица. Подаци су у почетку увезени из Notion-а, а твоје измене се чувају у Moj planer-у.</div></div>`;
+ document.getElementById('mainContent').innerHTML=`<div class="content"><div class="subjects-intro"><div><div class="eyebrow">НАСТАВА · ШКОЛСКА ГОДИНА ${esc(schoolYear.label)}</div><h1>Предмети</h1><p>Изабери предмет да видиш евиденцију наставних јединица.</p><button type="button" class="primary" onclick="rebuildSubjectUnitsFromRegularTimetable()" style="margin-top:12px">Поново направи наставне јединице из редовног распореда</button></div><div class="subjects-total"><div class="subject-summary"><b>${notionSubjects2026_27.length}</b><span>Активних предмета</span></div><div class="subject-summary"><b>${held}</b><span>Одржаних јединица</span></div><div class="subject-summary"><b>${planned}</b><span>Планираних јединица</span></div></div></div><div class="subjects-grid">${notionSubjects2026_27.map(s=>{const units=subjectUnits(s.notionSubject),h=units.filter(x=>x.status==='Одржано').length,p=units.filter(x=>x.status==='Планирано').length,o=units.filter(x=>!x.status).length;return `<button class="subject-card" style="--subject-accent:${s.color};--subject-tint:${s.background}" onclick="openSubject('${s.id}')"><div class="subject-card-top"><span class="subject-mark" style="background:${s.background};color:${s.color}">${s.icon}</span><span class="subject-class">${s.className} · ${s.hours} часова</span></div><h3>${esc(s.name)}</h3><span class="subject-mobile-code">${esc(s.name.trim().charAt(0).toUpperCase())}-${({'1':'I','2':'II','3':'III','4':'IV','5':'V','6':'VI','7':'VII','8':'VIII'}[s.className.split('-')[0]]||s.className.split('-')[0])}${esc(s.className.split('-')[1]||'')}</span><div class="subject-hours">Школска година 2026/27</div><div class="subject-counts"><span class="subject-count"><b>${h}</b> Одржано</span><span class="subject-count"><b>${p}</b> Планирано</span>${o?`<span class="subject-count"><b>${o}</b> Без статуса</span>`:''}<span class="subject-open">›</span></div></button>`;}).join('')}</div><div class="subject-empty-note">Укупно ${total} наставних јединица. Подаци су у почетку увезени из Notion-а, а твоје измене се чувају у Moj planer-у.</div></div>`;
 }
 
 function openSubject(id){selectedSubjectId=id;highlightedUnitId=null;activeUnitFilter='all';subjectUnitVisibleCount=50;subjectUnitSearch='';selectedUnitIds.clear();renderSubjectDetail();}
@@ -2368,6 +2368,65 @@ function addSubjectUnits(){
  const notice=document.createElement('div');notice.className='unit-paste-notice';notice.textContent='Додато је '+count+' '+(count===1?'ново час':count<5?'нова часа':'нових часова')+'. Унеси датум, редни број и остале податке у новим редовима.';
  const target=document.querySelector('.subject-units-panel');if(target)target.insertBefore(notice,target.querySelector('#subjectUnitTable'));setTimeout(()=>notice.remove(),4500);
 }
+
+function rebuildSubjectUnitsFromRegularTimetable(){
+ const matches=[];
+ const subjectsByClass=notionSubjects2026_27;
+ for(let day=parse(schoolYear.start);key(day)<=schoolYear.end;day=plus(day,1)){
+  const dateKey=key(day);
+  if(schoolDayInfo(dateKey).type!=='working')continue;
+  const regime=getScheduleRegime(dateKey);if(!regime)continue;
+  const weekday=(day.getDay()+6)%7;
+  for(const assignment of weeklyAssignments){
+   if(assignment.parity!==regime.parity||Number(assignment.day)!==weekday)continue;
+   const card=getClassCard(assignment.classId);
+   const period=timetablePeriods.find(x=>x.id===assignment.periodId);
+   if(!card||!period||isClassOnBlockDate(dateKey,card.group,card.groupName))continue;
+   const subject=subjectsByClass.find(item=>
+    curriculumClassKey(item.className)===curriculumClassKey(card.group)&&
+    curriculumSubjectKey(item.name)===curriculumSubjectKey(card.subject)
+   );
+   if(!subject)continue;
+   const cardType=getCurriculumCardType(card);
+   const type=cardType==='theory'?'Предавање':cardType==='practice'?'Vežbe':(String(card.groupName||'').trim()?'Vežbe':'Предавање');
+   matches.push({subjectKey:subject.notionSubject,date:dateKey,type,group:card.groupName||'Цело одељење',period:Number(period.id.slice(1))||9999,start:period.start,assignmentId:assignment.id});
+  }
+ }
+ if(!matches.length){
+  alert('Нисам пронашла редовне časove u rasporedu za ovu školsku godinu. Ниједна наставна јединица није обрисана.');
+  return;
+ }
+ const summary=notionSubjects2026_27.map(subject=>({name:subject.name,className:subject.className,count:matches.filter(x=>x.subjectKey===subject.notionSubject).length})).filter(x=>x.count);
+ const total=matches.length;
+ const preview=summary.map(x=>x.className+' · '+x.name+': '+x.count).join('\\n');
+ if(!confirm('Ово ће архивирати стару евиденцију и направити нове празне картице само из редовног распореда. Dashboard, редовни распоред, празници и блок-настава остају нетакнути.\\n\\n'+preview+'\\n\\nУкупно нових картица: '+total+'\\n\\nНаставити?'))return;
+ const archiveKey='moj-planer-subject-units-archive-'+Date.now();
+ const backup={createdAt:new Date().toISOString(),schoolYear:schoolYear.label,baseRows:notionLessonRows2026_27,extraRows:extraSubjectUnits,overrides:unitOverrides};
+ localStorage.setItem(archiveKey,JSON.stringify(backup));
+ Object.values(notionLessonRows2026_27).flat().forEach(row=>{
+  unitOverrides[row.id]={...(unitOverrides[row.id]||{}),hiddenFromSubjectList:true};
+ });
+ extraSubjectUnits={};
+ let serial=0;
+ matches.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||a.subjectKey.localeCompare(b.subjectKey));
+ for(const item of matches){
+  const id='timetable-unit-'+Date.now()+'-'+(++serial);
+  if(!Array.isArray(extraSubjectUnits[item.subjectKey]))extraSubjectUnits[item.subjectKey]=[];
+  extraSubjectUnits[item.subjectKey].push({
+   id,order:'',date:item.date,title:'',type:item.type,group:item.group,
+   status:'Планирано',module:'',notes:'',period:item.period,
+   source:'regular-timetable',assignmentId:item.assignmentId
+  });
+ }
+ saveUnitOverrides();
+ saveExtraSubjectUnits();
+ curriculumScheduleIndexCache=null;
+ selectedUnitIds.clear();selectedUnitId=null;highlightedUnitId=null;
+ activeUnitFilter='all';subjectUnitSearch='';subjectUnitVisibleCount=50;
+ alert('Готово. Направљено је '+total+' празних картица из редовног распореда. Стара евиденција је сачувана у резервној копији.');
+ renderSubjects();
+}
+
 function backToSubjects(){selectedSubjectId=null;renderSubjects();}
 function setUnitFilter(value){activeUnitFilter=value;subjectUnitVisibleCount=50;renderSubjectUnitTable();}
 function filterSubjectUnits(value){subjectUnitSearch=value||'';subjectUnitVisibleCount=50;renderSubjectUnitTable();}
