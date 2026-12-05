@@ -822,6 +822,17 @@ if(!scheduleRegimesStore['2026/27'])scheduleRegimesStore['2026/27']=DEFAULT_SCHE
 let scheduleRegimes=scheduleRegimesStore[schoolYear.label]||[];
 function saveScheduleRegimes(){scheduleRegimesStore[schoolYear.label]=scheduleRegimes;localStorage.setItem('moj-planer-schedule-regimes',JSON.stringify(scheduleRegimesStore));}
 function getScheduleRegime(dateKey){return scheduleRegimes.filter(r=>r.active!==false&&dateKey>=r.start&&dateKey<=r.end).sort((a,b)=>a.start.localeCompare(b.start))[0]||null;}
+let scheduleDayOverridesStore={};try{scheduleDayOverridesStore=JSON.parse(localStorage.getItem('moj-planer-schedule-day-overrides')||'{}')||{}}catch{scheduleDayOverridesStore={}}
+let scheduleDayOverrides=scheduleDayOverridesStore[schoolYear.label]||{};
+const weekdayNames=['Понедељак','Уторак','Среда','Четвртак','Петак','Субота','Недеља'];
+function getEffectiveTimetableWeekday(dateKey){const value=scheduleDayOverrides[dateKey];return value!==undefined&&value!==''?Number(value):(parse(dateKey).getDay()+6)%7;}
+function saveScheduleDayOverride(dateKey,value){
+ if(value==='')delete scheduleDayOverrides[dateKey];
+ else{const weekday=Number(value);if(!Number.isInteger(weekday)||weekday<0||weekday>6)return;scheduleDayOverrides[dateKey]=weekday;}
+ scheduleDayOverridesStore[schoolYear.label]=scheduleDayOverrides;
+ localStorage.setItem('moj-planer-schedule-day-overrides',JSON.stringify(scheduleDayOverridesStore));
+ curriculumScheduleIndexCache=null;renderSchoolCalendar();
+}
 function shiftRegimesForNewYear(sourceLabel,newStart,newEnd){
  const source=scheduleRegimesStore[sourceLabel]||[];if(!source.length)return [];
  const oldStart=parseInt((schoolYears.find(y=>y.label===sourceLabel)||schoolYear).start.slice(0,4),10),newStartYear=parseInt(newStart.slice(0,4),10),delta=newStartYear-oldStart;
@@ -2376,7 +2387,7 @@ function rebuildSubjectUnitsFromRegularTimetable(){
   const dateKey=key(day);
   if(schoolDayInfo(dateKey).type!=='working')continue;
   const regime=getScheduleRegime(dateKey);if(!regime)continue;
-  const weekday=(day.getDay()+6)%7;
+  const weekday=getEffectiveTimetableWeekday(dateKey);
   for(const assignment of weeklyAssignments){
    if(assignment.parity!==regime.parity||Number(assignment.day)!==weekday)continue;
    const card=getClassCard(assignment.classId);
@@ -2626,7 +2637,7 @@ function timetableOccurrencesForDay(d){
  if(day.getDay()===0||day.getDay()===6)return [];
  if(schoolDayInfo(dateKey).type!=='working')return [];
  const regime=getScheduleRegime(dateKey);if(!regime)return [];
- const weekday=(day.getDay()+6)%7;
+ const weekday=getEffectiveTimetableWeekday(dateKey);
  return weeklyAssignments.filter(a=>a.parity===regime.parity&&a.day===weekday).map(a=>{
   const c=getClassCard(a.classId),p=timetablePeriods.find(x=>x.id===a.periodId);if(!c||!p||isClassOnBlockDate(dateKey,c.group,c.groupName))return null;
   const curriculumUnits=getCurriculumUnitsForOccurrence(a.id,dateKey,a.periodId);
@@ -2712,7 +2723,7 @@ function renderSchoolCalendar(){
  document.getElementById('mainContent').innerHTML=`<div class="content">${schoolCalendarTabs()}<div class="welcome"><div><div class="eyebrow">ŠKOLSKA GODINA ${schoolYear.label}</div><h1>Školski kalendar</h1><p>Radni i neradni dani, praznici, raspusti i blok-nastava odeljenja.</p></div><div class="schedule-mini-actions"><button class="secondary" onclick="goNav('Režimi rasporeda')">Režimi rasporeda</button><button class="secondary" onclick="goNav('Dashboard')">← Dashboard</button></div></div>
  <div class="school-year-banner"><div class="school-year-title"><div class="school-year-icon">▦</div><div><small>AKTIVNA ŠKOLSKA GODINA</small><strong>${schoolYear.label}</strong><span>${yearDateRange(schoolYear)}</span></div></div><div class="school-stats"><div class="school-stat"><b>${schoolYear.teachingDays??'—'}</b><span>Nastavnih dana</span></div><div class="school-stat"><b>${schoolYear.weekdayNonTeaching??'—'}</b><span>Neradna radna dana</span></div><div class="school-stat"><b>${schoolYear.weekendDays??'—'}</b><span>Vikend dana</span></div></div></div>
  <div class="school-calendar-layout"><section class="panel school-calendar-panel"><div class="panel-head"><div><div class="kicker">KALENDAR NASTAVE</div><h2>${monthHeading}</h2></div><div class="controls"><button class="today" onclick="activeDate=parse(schoolYear.start);schoolSelectedDate=schoolYear.start;render()">Danas</button><div class="arrows"><button class="icon-btn" onclick="moveSchoolMonth(-1)">‹</button><button class="icon-btn" onclick="moveSchoolMonth(1)">›</button></div></div></div>${schoolMonthView()}<div class="school-footer"><div class="school-legend"><span><i></i> Nastavni dan</span><span><i></i> Vikend</span><span><i></i> Praznik</span><span><i></i> Raspust</span></div></div></section>
- <aside class="school-side"><section class="panel"><div class="panel-head compact"><div><div class="kicker">IZABRANI DATUM</div><h2>Detalji dana</h2></div></div><div class="school-selected"><div class="kicker">${dateLong(selected).toLocaleUpperCase('sr-RS')}</div><h3>${pretty(selected)} ${selected.getFullYear()}.</h3><span class="school-detail-status" style="background:${statusColor};color:${info.type==='working'?'#527d67':info.type==='weekend'?'#66717e':info.type==='holiday'?'#9b6848':'#5d7899'}">${esc(info.label)}</span><p>${esc(info.detail)}</p>${getScheduleRegime(key(selected))?`<div class="regime-detail-chip ${getScheduleRegime(key(selected)).parity}">Važi: ${getScheduleRegime(key(selected)).parity==='parni'?'Parni':'Neparni'} raspored · ${esc(getScheduleRegime(key(selected)).name)}</div>`:''}</div></section>
+ <aside class="school-side"><section class="panel"><div class="panel-head compact"><div><div class="kicker">IZABRANI DATUM</div><h2>Detalji dana</h2></div></div><div class="school-selected"><div class="kicker">${dateLong(selected).toLocaleUpperCase('sr-RS')}</div><h3>${pretty(selected)} ${selected.getFullYear()}.</h3><span class="school-detail-status" style="background:${statusColor};color:${info.type==='working'?'#527d67':info.type==='weekend'?'#66717e':info.type==='holiday'?'#9b6848':'#5d7899'}">${esc(info.label)}</span><p>${esc(info.detail)}</p>${getScheduleRegime(key(selected))?`<div class="regime-detail-chip ${getScheduleRegime(key(selected)).parity}">Važi: ${getScheduleRegime(key(selected)).parity==='parni'?'Parni':'Neparni'} raspored · ${esc(getScheduleRegime(key(selected)).name)}</div>`:''}${info.type==='working'&&getScheduleRegime(key(selected))?`<div style="margin-top:16px;padding:14px;border:1px solid var(--line,#e5e9ee);border-radius:12px"><label style="display:block;font-weight:650;margin-bottom:7px">Zamena dnevnog rasporeda</label><select style="width:100%;padding:10px;border:1px solid var(--line,#d8dee6);border-radius:9px;background:var(--surface,#fff);color:inherit" onchange="saveScheduleDayOverride('${key(selected)}',this.value)"><option value="">Redovan raspored za ${weekdayNames[(selected.getDay()+6)%7].toLowerCase()}</option>${weekdayNames.map((name,index)=>`<option value="${index}" ${scheduleDayOverrides[key(selected)]!==undefined&&Number(scheduleDayOverrides[key(selected)])===index?'selected':''}>Raspored za ${name.toLowerCase()}</option>`).join('')}</select><small style="display:block;margin-top:7px;color:var(--muted,#77808b)">Preuzimaju se časovi iz izabranog dana, uz zadržavanje parnog/neparnog režima izabranog datuma.</small>${scheduleDayOverrides[key(selected)]!==undefined?`<button type="button" class="secondary" style="margin-top:8px" onclick="saveScheduleDayOverride('${key(selected)}','')">Vrati redovan raspored</button>`:''}</div>`:''}</div></section>
  <section class="panel"><div class="panel-head compact"><div><div class="kicker">POSEBNI DATUMI</div><h2>Praznici i raspusti</h2></div></div><div class="school-events">${eventList}</div></section>
  <div class="school-source-note"><b>Izvor:</b> baza „📅 Школски календар” iz Notion-a, školska godina 2026/27. Uvezeni su nastavni dani, nenastavni dani, praznici i raspusti. Svi zapisi označeni kao „Блок” su izostavljeni.</div></aside></div></div>`;
 }
