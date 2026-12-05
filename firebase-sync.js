@@ -25,6 +25,8 @@
   const KEYS = [...REQUIRED_KEYS,...OPTIONAL_KEYS];
   const SYNC_FLAG = 'moj-planer-cloud-sync-enabled';
   let auth, db, user = null, mode = null, applyingCloud = false, unsubscribe = null, saveTimer = null;
+  // Local edits take priority over older Firestore snapshots while saving.
+  let localChangeAt = 0, lastCloudWriteAt = 0, localWritePending = false, cloudWriteVersion = 0;
   const $ = (id) => document.getElementById(id);
   const status = (message) => { const el=$('cloudStatus'); if(el) el.textContent=message; };
   const snapshot = () => Object.fromEntries(KEYS.map(k => [k, localStorage.getItem(k)]));
@@ -108,6 +110,7 @@
   async function writeCloud(data) {
     status('Čuvam podatke u oblaku…');
     await docRef().set({ storage:data, updatedAt:firebase.firestore.FieldValue.serverTimestamp(), schemaVersion:1 });
+    lastCloudWriteAt = Date.now();
     status('Podaci su sačuvani u oblaku');
   }
   function activateSync() {
@@ -118,6 +121,9 @@
       if (!snap.exists || applyingCloud) return;
       const remote = snap.data().storage;
       if (!remote || applyingCloud) return;
+      // Ignore stale/echo snapshots during a local edit and immediately after
+      // writing it. Otherwise an older cloud copy can undo a successful restore.
+      if (localWritePending || Date.now() - localChangeAt < 7000 || Date.now() - lastCloudWriteAt < 7000) return;
       const local = snapshot();
       // Compare values in a fixed key order; Firestore may return object keys
       // in a different order, which must not trigger a reload loop.
@@ -130,10 +136,20 @@
   }
   function scheduleSave() {
     if (!user || mode !== 'sync' || applyingCloud) return;
+    localChangeAt = Date.now();
+    localWritePending = true;
+    const version = ++cloudWriteVersion;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => writeCloud(snapshot()).catch(err => {
-      console.error(err); status('Čuvanje nije uspelo — proveri Firestore pravila');
-    }), 900);
+    saveTimer = setTimeout(async () => {
+      try {
+        await writeCloud(snapshot());
+        if (version === cloudWriteVersion) localWritePending = false;
+      } catch(err) {
+        console.error(err);
+        if (version === cloudWriteVersion) localWritePending = false;
+        status('Čuvanje nije uspelo — lokalne izmene su sačuvane, proveri vezu sa oblakom');
+      }
+    }, 900);
   }
   function addControls() {
     const host = document.querySelector('.top-actions');
