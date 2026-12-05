@@ -898,7 +898,7 @@ let schoolSelectedDate='2026-12-03';
 let schoolCalendarTab='calendar',blockSelectedDate='2026-12-03';
 let schoolDayStatusOverridesStore={};try{schoolDayStatusOverridesStore=JSON.parse(localStorage.getItem('moj-planer-school-day-status-overrides')||'{}')||{}}catch{schoolDayStatusOverridesStore={}}
 let schoolDayStatusOverrides=schoolDayStatusOverridesStore[schoolYear.label]||{};
-function saveSchoolDayStatusOverride(dateKey,value){if(value==='')delete schoolDayStatusOverrides[dateKey];else if(value==='working'||value==='nonworking')schoolDayStatusOverrides[dateKey]=value;else return;schoolDayStatusOverridesStore[schoolYear.label]=schoolDayStatusOverrides;localStorage.setItem('moj-planer-school-day-status-overrides',JSON.stringify(schoolDayStatusOverridesStore));curriculumScheduleIndexCache=null;renderSchoolCalendar();}
+function saveSchoolDayStatusOverride(dateKey,value){if(value==='')delete schoolDayStatusOverrides[dateKey];else if(value==='working'||value==='nonworking')schoolDayStatusOverrides[dateKey]=value;else return;schoolDayStatusOverridesStore[schoolYear.label]=schoolDayStatusOverrides;localStorage.setItem('moj-planer-school-day-status-overrides',JSON.stringify(schoolDayStatusOverridesStore));curriculumScheduleIndexCache=null;render();}
 function schoolDayInfo(d){
  const k=typeof d==='string'?d:key(d);
  if(k<schoolYear.start||k>schoolYear.end)return {type:'outside',label:'Ван школске године',short:'',detail:'Датум је ван школске 2026/27. године.'};
