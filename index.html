@@ -1065,7 +1065,17 @@ function previewSequenceShift(){
  }
  if(!changes.length||!affectedIds.size){alert('Nisu pronađene naredne nastavne jedinice za pomeranje.');return;}
  const subjectInfo=notionSubjects2026_27.find(x=>x.notionSubject===found.subject);
- const preview='Početna jedinica: '+found.row.title+'\nNovi datum: '+formatDateShort(targetDate)+'\nBroj jedinica koje se pomeraju: '+affectedIds.size+'\n\nMenja se samo '+(subjectInfo?.name||found.subject)+' – odeljenje '+(subjectInfo?.className||'')+' i odgovarajuća grupa.\nOstali predmeti i odeljenja ostaju nepromenjeni.\n\nDa li želiš da nastaviš?';
+ const previewRows=changes.flatMap(change=>change.rows.map(row=>{
+  const rowMeta=index.trackMetaByLessonId[row.id],prior=unitOverrides[row.id]||{};
+  let date=rowMeta?.occurrences[Number(row.order)-1+change.offset]?.date||'';
+  if(prior.dateManuallySet===true&&prior.date){
+   const d=parse(prior.date);d.setDate(d.getDate()+change.deltaDays);date=key(d);
+  }
+  return {title:findUnit(row.id)?.row.title||row.title,date};
+ })).sort((a,b)=>a.date.localeCompare(b.date));
+ const previewList=previewRows.slice(0,12).map(x=>'• '+formatDateShort(x.date)+' — '+x.title).join('\n');
+ const moreCount=previewRows.length>12?'\n… и још '+(previewRows.length-12)+' јединица.':'';
+ const preview='Почетна јединица: '+found.row.title+'\nНови датум: '+formatDateShort(targetDate)+'\nБрој јединица које се померају: '+affectedIds.size+'\n\nПромене за овај предмет и одељење:\n'+previewList+moreCount+'\n\nОстали предмети и одељења остају непромењени.\nДа ли желиш да наставиш?';
  if(!confirm(preview))return;
  const next={...unitOverrides};
  for(const change of changes){
