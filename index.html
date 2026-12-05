@@ -2218,21 +2218,21 @@ async function copySelectedUnits(){
  }catch(error){alert('Копирање није успело. Провери дозволу за clipboard у прегледачу.');}
 }
 function normalizePastedHeader(value){
- return String(value||'').toLocaleLowerCase('sr-RS').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[._-]/g,' ').trim();
+ return String(value||'').toLocaleLowerCase('sr-RS').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[._-]/g,' ').trim();
 }
 function parsePastedLessonDate(value){
  const v=String(value||'').trim();if(!v)return null;
- let m=v.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+ let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
  if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
- m=v.match(/^(\\d{1,2})[.\\/\\-](\\d{1,2})[.\\/\\-](\\d{2,4})\\.?$/);
+ m=v.match(/^(\d{1,2})[.\/\-](\d{1,2})[.\/\-](\d{2,4})\.?$/);
  if(m){let y=Number(m[3]);if(y<100)y+=2000;return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');}
  const d=new Date(v);if(!Number.isNaN(d.getTime()))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  return null;
 }
 function handleSubjectUnitsPaste(event){
  const target=document.getElementById('subjectUnitTable');if(!target||!target.contains(event.target))return;
- const raw=event.clipboardData?.getData('text/plain');if(!raw||!/[\\t\\n]/.test(raw))return;
- const matrix=raw.replace(/\\r/g,'').split('\\n').filter((line,index,arr)=>line!==''||index<arr.length-1).map(line=>line.split('\\t'));
+ const raw=event.clipboardData?.getData('text/plain');if(!raw||!/[\t\n]/.test(raw))return;
+ const matrix=raw.replace(/\r/g,'').split('\n').filter((line,index,arr)=>line!==''||index<arr.length-1).map(line=>line.split('\t'));
  if(!matrix.length)return;
  event.preventDefault();
  const headers=matrix[0].map(normalizePastedHeader);
@@ -2252,7 +2252,7 @@ function handleSubjectUnitsPaste(event){
  let columns=headerMap;
  if(!hasHeader){
   const first=String(data[0][0]||'').trim(),second=String(data[0][1]||'').trim();
-  if(/^\\d+$/.test(first)&&parsePastedLessonDate(second))columns={order:0,date:1,title:2,type:3,group:4,status:5,module:6};
+  if(/^\d+$/.test(first)&&parsePastedLessonDate(second))columns={order:0,date:1,title:2,type:3,group:4,status:5,module:6};
   else if(parsePastedLessonDate(first))columns={date:0,title:1,type:2,group:3,status:4,module:5};
   else if(data[0].length===1)columns={title:0};
   else if(data[0].length===2)columns={title:0,type:1};
@@ -2279,7 +2279,7 @@ function handleSubjectUnitsPaste(event){
    const field=fieldMap[column];if(!field||cellIndex===undefined||cellIndex>=cells.length)continue;
    const value=String(cells[cellIndex]??'').trim();if(value==='')continue;
    if(field==='date'){const parsed=parsePastedLessonDate(value);if(parsed)next.date=parsed;continue;}
-   if(field==='order'){if(/^\\d+$/.test(value))next.order=Number(value);continue;}
+   if(field==='order'){if(/^\d+$/.test(value))next.order=Number(value);continue;}
    if(field==='type'){
     const t=value.toLocaleLowerCase('sr-RS');
     next.type=/vezb|vežb|practice/.test(t)?'Вежбе':/prover|test|контрол/.test(t)?'Провера':/sistem|revision/.test(t)?'Систематизација':/predav|teor|lecture/.test(t)?'Предавање':value;
@@ -2303,7 +2303,7 @@ function clearUnitSelection(){selectedUnitIds.clear();renderSubjectUnitTable();}
 function hideSelectedUnits(){
  const ids=[...selectedUnitIds];if(!ids.length)return;
  const names=ids.map(id=>findUnit(id)?.row.title).filter(Boolean);
- if(!confirm('Ukloniti '+ids.length+' izabranih nastavnih jedinica iz evidencije ovog predmeta?\\n\\n'+names.slice(0,5).join('\\n')+(names.length>5?'\\n… и још '+(names.length-5):'')+'\\n\\nJedinice će biti sakrivene samo u evidenciji. Ne brišu se blok-nastava niti stvarni raspored časova.'))return;
+ if(!confirm('Ukloniti '+ids.length+' izabranih nastavnih jedinica iz evidencije ovog predmeta?\n\n'+names.slice(0,5).join('\n')+(names.length>5?'\n… и још '+(names.length-5):'')+'\n\nJedinice će biti sakrivene samo u evidenciji. Ne brišu se blok-nastava niti stvarni raspored časova.'))return;
  ids.forEach(id=>{unitOverrides[id]={...(unitOverrides[id]||{}),hiddenFromSubjectList:true};});
  saveUnitOverrides();selectedUnitIds.clear();renderSubjectDetail();
 }
