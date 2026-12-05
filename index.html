@@ -1024,6 +1024,8 @@ function previewSequenceShift(){
  if(targetIndex<0){alert('Izabrani datum nije redovan termin ovog predmeta i odeljenja. Izaberi datum na koji ovaj predmet zaista ima čas.');return;}
  if(targetIndex===currentIndex){alert('Izabrani datum je već datum ove nastavne jedinice. Nema potrebe za pomeranjem.');return;}
  const shift=targetIndex-(meta.ordinal-1);
+ const maxOrdinal=Math.max(...meta.trackRows.map(row=>Number(row.order)||0));
+ if(targetIndex+(maxOrdinal-meta.ordinal)>=meta.occurrences.length){alert('Nema dovoljno preostalih redovnih termina do kraja školske godine da se pomere baš sve naredne jedinice. Izaberi raniji datum ili pomeri manji deo plana.');return;}
  const affected=meta.trackRows.filter(row=>Number(row.order)>=Number(found.row.order));
  if(!affected.length){alert('Nema narednih nastavnih jedinica za pomeranje.');return;}
  const currentDate=found.row.date||meta.occurrences[currentIndex]?.date||'';
