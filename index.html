@@ -968,7 +968,17 @@ function getCurriculumScheduleIndex(){
      if(!Number.isInteger(ordinal)||ordinal<1)continue;
      const baseIndex=ordinal-1;
      const offset=Number(unitOverrides[row.id]?.scheduleOccurrenceOffset||0);
-     const occurrenceIndex=baseIndex+offset;
+     let occurrenceIndex=baseIndex+offset;
+     const override=unitOverrides[row.id]||{};
+     // A manually corrected date must also reconnect the curriculum unit
+     // to the matching real timetable occurrence, not only change its label.
+     if(override.dateManuallySet===true&&override.date){
+      const matchingIndexes=[];
+      occurrences.forEach((item,index)=>{if(item.date===override.date)matchingIndexes.push(index);});
+      if(matchingIndexes.length){
+       occurrenceIndex=matchingIndexes.sort((a,b)=>Math.abs(a-occurrenceIndex)-Math.abs(b-occurrenceIndex)||a-b)[0];
+      }
+     }
      const occurrence=occurrences[occurrenceIndex];
      trackMetaByLessonId[row.id]={occurrences,originalOccurrences,ordinal,trackRows:track.rows,groupRows,occurrenceIndex};
      if(!occurrence)continue;
