@@ -195,6 +195,8 @@
 .unit-fill-series-button{color:#527f63!important;background:#f3f8f4!important;border-color:#d8e8dc!important}
 .unit-bulk-bar #copySelectedUnitsButton{border:1px solid #cbd9e8;border-radius:7px;padding:7px 10px;background:#edf3fa;color:#496c92;font:700 10px Manrope;cursor:pointer}
 .unit-bulk-bar #copySelectedUnitsButton:hover{background:#e2edf8}
+.unit-paste-notice{position:sticky;top:4px;z-index:5;margin:6px 0;padding:9px 12px;border:1px solid #cfe3d5;border-radius:8px;background:#f0f8f2;color:#4f805f;font:700 11px Manrope}
+
 .unit-row-clickable{user-select:none;touch-action:pan-y}
 .unit-title-inline{user-select:text}
 
@@ -2215,6 +2217,87 @@ async function copySelectedUnits(){
   const button=document.getElementById('copySelectedUnitsButton');if(button){const old=button.textContent;button.textContent='Копирано!';setTimeout(()=>{if(button.isConnected)button.textContent=old;},1400);}
  }catch(error){alert('Копирање није успело. Провери дозволу за clipboard у прегледачу.');}
 }
+function normalizePastedHeader(value){
+ return String(value||'').toLocaleLowerCase('sr-RS').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[._-]/g,' ').trim();
+}
+function parsePastedLessonDate(value){
+ const v=String(value||'').trim();if(!v)return null;
+ let m=v.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+ if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+ m=v.match(/^(\\d{1,2})[.\\/\\-](\\d{1,2})[.\\/\\-](\\d{2,4})\\.?$/);
+ if(m){let y=Number(m[3]);if(y<100)y+=2000;return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');}
+ const d=new Date(v);if(!Number.isNaN(d.getTime()))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ return null;
+}
+function handleSubjectUnitsPaste(event){
+ const target=document.getElementById('subjectUnitTable');if(!target||!target.contains(event.target))return;
+ const raw=event.clipboardData?.getData('text/plain');if(!raw||!/[\\t\\n]/.test(raw))return;
+ const matrix=raw.replace(/\\r/g,'').split('\\n').filter((line,index,arr)=>line!==''||index<arr.length-1).map(line=>line.split('\\t'));
+ if(!matrix.length)return;
+ event.preventDefault();
+ const headers=matrix[0].map(normalizePastedHeader);
+ const aliases={
+  order:['br','broj','redni broj','redni br','no','number'],
+  date:['datum','date','dan'],
+  title:['nastavna jedinica','naziv nastavne jedinice','naziv','naslov','title','name','lesson','lesson title'],
+  type:['tip casa','tip','vrsta casa','type','lesson type'],
+  group:['grupa','odeljenje','odeljenje grupa','group','class'],
+  status:['status','stanje'],
+  module:['modul','oblast','nastavna oblast','module','topic']
+ };
+ const headerMap={};headers.forEach((h,index)=>{for(const [field,names] of Object.entries(aliases)){if(names.includes(h))headerMap[field]=index;}});
+ const hasHeader=Object.keys(headerMap).length>0;
+ const data=hasHeader?matrix.slice(1):matrix;
+ if(!data.length)return;
+ let columns=headerMap;
+ if(!hasHeader){
+  const first=String(data[0][0]||'').trim(),second=String(data[0][1]||'').trim();
+  if(/^\\d+$/.test(first)&&parsePastedLessonDate(second))columns={order:0,date:1,title:2,type:3,group:4,status:5,module:6};
+  else if(parsePastedLessonDate(first))columns={date:0,title:1,type:2,group:3,status:4,module:5};
+  else if(data[0].length===1)columns={title:0};
+  else if(data[0].length===2)columns={title:0,type:1};
+  else columns={title:0,type:1,group:2,date:3,status:4,module:5,order:6};
+ }
+ const domRows=Array.from(target.querySelectorAll('tr[data-unit-id]'));
+ let destination;
+ if(selectedUnitIds.size>1)destination=domRows.filter(row=>selectedUnitIds.has(row.dataset.unitId));
+ else{
+  const start=event.target.closest('tr[data-unit-id]');
+  const index=domRows.indexOf(start);
+  if(index<0){alert('Прво кликни у ред од ког желиш да почне унос.');return;}
+  destination=domRows.slice(index,index+data.length);
+ }
+ if(!destination.length){alert('Нема изабраних редова за унос.');return;}
+ if(data.length>destination.length){alert('Копираних је '+data.length+' редова, а изабрано је '+destination.length+'. Изабери још редова или започни у првом реду.');return;}
+ const fieldMap={order:'order',date:'date',title:'title',type:'type',group:'group',status:'status',module:'module'};
+ let changed=0;
+ data.forEach((cells,index)=>{
+  const id=destination[index]?.dataset.unitId;if(!id)return;
+  const found=findUnit(id);if(!found)return;
+  const next={...(unitOverrides[id]||{})};
+  for(const [column,cellIndex] of Object.entries(columns)){
+   const field=fieldMap[column];if(!field||cellIndex===undefined||cellIndex>=cells.length)continue;
+   const value=String(cells[cellIndex]??'').trim();if(value==='')continue;
+   if(field==='date'){const parsed=parsePastedLessonDate(value);if(parsed)next.date=parsed;continue;}
+   if(field==='order'){if(/^\\d+$/.test(value))next.order=Number(value);continue;}
+   if(field==='type'){
+    const t=value.toLocaleLowerCase('sr-RS');
+    next.type=/vezb|vežb|practice/.test(t)?'Вежбе':/prover|test|контрол/.test(t)?'Провера':/sistem|revision/.test(t)?'Систематизација':/predav|teor|lecture/.test(t)?'Предавање':value;
+    continue;
+   }
+   if(field==='status'){
+    const st=value.toLocaleLowerCase('sr-RS');
+    next.status=/odrz|одрж|held|done/.test(st)?'Одржано':/plan/.test(st)?'Планирано':/pom|moved/.test(st)?'Померање':/otkaz|cancel/.test(st)?'Отказано':value;
+    continue;
+   }
+   next[field]=value;
+  }
+  unitOverrides[id]=next;changed++;
+ });
+ if(!changed)return;
+ saveUnitOverrides();selectedUnitIds.clear();renderSubjectUnitTable();
+ const notice=document.createElement('div');notice.className='unit-paste-notice';notice.textContent='Унето је '+changed+' редова из табеле.';target.prepend(notice);setTimeout(()=>notice.remove(),3000);
+}
 function updateUnitBulkBar(){const bar=document.getElementById('unitBulkBar');if(!bar)return;bar.hidden=!selectedUnitIds.size;const count=bar.querySelector('[data-selected-count]');if(count)count.textContent=selectedUnitIds.size;}
 function clearUnitSelection(){selectedUnitIds.clear();renderSubjectUnitTable();}
 function hideSelectedUnits(){
@@ -2281,6 +2364,7 @@ function renderSubjectUnitTable(){
  const bulkBar='<div class="unit-bulk-bar" id="unitBulkBar" '+(selectedUnitIds.size?'':'hidden')+'><strong><span data-selected-count>'+selectedUnitIds.size+'</span> изабрано</strong><button type="button" id="copySelectedUnitsButton" onclick="copySelectedUnits()">Копирај редове</button><select id="bulkUnitStatus"><option value="__keep__">Не мењај статус</option><option value="Планирано">Планирано</option><option value="Одржано">Одржано</option><option value="Померање">Померање</option><option value="Отказано">Отказано</option><option value="">Без статуса</option></select><select id="bulkUnitType"><option value="">Не мењај тип часа</option>'+['Теорија','Вежбе','Провера','Систематизација','Практична','Блок','Комбиновано'].map(v=>'<option value="'+v+'">'+v+'</option>').join('')+'</select><input id="bulkUnitGroup" placeholder="Нова група (опционо)"><input id="bulkUnitModule" placeholder="Нова област (опционо)"><button class="primary" onclick="applySelectedUnitEdits()">Примени измене</button><button type="button" class="unit-bulk-delete" onclick="hideSelectedUnits()">Уклони из евиденције</button><button class="unit-clear-selection" onclick="clearUnitSelection()">Поништи</button></div>';
  const loadMore=filtered.length>visible.length?'<div class="unit-load-more-wrap"><span>Приказано '+visible.length+' од '+filtered.length+'</span><button class="unit-load-more" onclick="loadMoreSubjectUnits()">Учитај још</button></div>':'<div class="unit-load-more-wrap"><span>Приказано '+filtered.length+' од '+filtered.length+'</span></div>';
  target.innerHTML=filtered.length?groups.map(renderGroup).join('')+loadMore:'<div class="unit-empty">Нема наставних јединица које одговарају изабраном филтеру.</div>';
+ target.onpaste=handleSubjectUnitsPaste;
 }
 
 function navRender(){document.getElementById('nav').innerHTML=navItems.map(([label,ico])=>label===label.toUpperCase()&&label.length>1?`<div class="nav-label">${label}</div>`:`<button class="${activeNav===label?'active':''}" onclick="goNav('${label}')"><span class="ico">${ico}</span><span>${label}</span>${label==='Pismene provere'?'<span class="nav-count">2</span>':''}</button>`).join('');}
