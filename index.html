@@ -2385,25 +2385,67 @@ function downloadSubjectUnitsTemplate(){
  a.href=url;a.download='Sablon_nastavne_jedinice.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
 }
 function parseSubjectUnitsCsv(text){
- const firstLine=String(text||'').replace(/^\\uFEFF/,'').split(/\\r?\\n/,1)[0]||'';
- const semicolons=(firstLine.match(/;/g)||[]).length,commas=(firstLine.match(/,/g)||[]).length,tabs=(firstLine.match(/\\t/g)||[]).length;const delimiter=tabs>semicolons&&tabs>commas?'\\t':(semicolons>=commas?';':',');
- const rows=[];let row=[],field='',quoted=false,src=String(text||'').replace(/^\\uFEFF/,'');
+ let src=String(text==null?'':text).replace(/^\uFEFF/,'').replace(/\u0000/g,'');
+ if(!src.trim())throw new Error('CSV датотека је празна.');
+ const candidates=['; ',',','\t'].map(x=>x==='; '?';':x);
+ const countOutsideQuotes=(line,delimiter)=>{
+  let count=0,quoted=false;
+  for(let i=0;i<line.length;i++){
+   const ch=line[i];
+   if(ch==='"'){if(quoted&&line[i+1]==='"')i++;else quoted=!quoted;}
+   else if(ch===delimiter&&!quoted)count++;
+  }
+  return count;
+ };
+ const sample=src.split(/\r\n|\n|\r/).filter(x=>x.trim()).slice(0,12);
+ let delimiter=';';
+ let best=-1;
+ for(const candidate of candidates){
+  const counts=sample.map(line=>countOutsideQuotes(line,candidate));
+  const score=counts.reduce((sum,n)=>sum+n,0)+(counts.filter(n=>n>0).length*2);
+  if(score>best){best=score;delimiter=candidate;}
+ }
+ const records=[];let row=[],field='',quoted=false;
  for(let i=0;i<src.length;i++){
   const ch=src[i];
-  if(ch==='"'){if(quoted&&src[i+1]==='"'){field+='"';i++;}else quoted=!quoted;}
-  else if(ch===delimiter&&!quoted){row.push(field);field='';}
-  else if((ch==='\\n'||ch==='\\r')&&!quoted){if(ch==='\\r'&&src[i+1]==='\\n')i++;row.push(field);if(row.some(v=>String(v).trim()))rows.push(row);row=[];field='';}
-  else field+=ch;
+  if(ch==='"'){
+   if(quoted&&src[i+1]==='"'){field+='"';i++;}
+   else quoted=!quoted;
+  }else if(ch===delimiter&&!quoted){row.push(field);field='';}
+  else if((ch==='\n'||ch==='\r')&&!quoted){
+   if(ch==='\r'&&src[i+1]==='\n')i++;
+   row.push(field);
+   if(row.some(v=>String(v).trim()))records.push(row);
+   row=[];field='';
+  }else field+=ch;
  }
- row.push(field);if(row.some(v=>String(v).trim()))rows.push(row);
- if(rows.length<2)throw new Error('CSV мора да садржи ред заглавља и бар једну наставну јединицу.');
- const norm=v=>String(v||'').trim().replace(/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/g,ch=>({'А':'a','Б':'b','В':'v','Г':'g','Д':'d','Ђ':'dj','Е':'e','Ж':'z','З':'z','И':'i','Ј':'j','К':'k','Л':'l','Љ':'lj','М':'m','Н':'n','Њ':'nj','О':'o','П':'p','Р':'r','С':'s','Т':'t','Ћ':'c','У':'u','Ф':'f','Х':'h','Ц':'c','Ч':'c','Џ':'dz','Ш':'s','а':'a','б':'b','в':'v','г':'g','д':'d','ђ':'dj','е':'e','ж':'z','з':'z','и':'i','ј':'j','к':'k','л':'l','љ':'lj','м':'m','н':'n','њ':'nj','о':'o','п':'p','р':'r','с':'s','т':'t','ћ':'c','у':'u','ф':'f','х':'h','ц':'c','ч':'c','џ':'dz','ш':'s'}[ch]||ch)).toLocaleLowerCase('sr-RS').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
- const headers=rows.shift().map(norm);
- const titleIndex=headers.findIndex(h=>['nastavna jedinica','naziv nastavne jedinice','naziv','jedinica'].includes(h));
- const moduleIndex=headers.findIndex(h=>['oblast/modul','oblast','modul'].includes(h));
- const typeIndex=headers.findIndex(h=>['tip casa','tip','vrsta casa'].includes(h));
- if(titleIndex<0)throw new Error('Није пронађена обавезна колона „Наставна јединица“. Преузми празан шаблон и попуни га.');
- return rows.map((cells,index)=>({line:index+2,title:String(cells[titleIndex]||'').trim(),module:moduleIndex>=0?String(cells[moduleIndex]||'').trim():'',type:typeIndex>=0?String(cells[typeIndex]||'').trim():''})).filter(x=>x.title);
+ row.push(field);if(row.some(v=>String(v).trim()))records.push(row);
+ if(!records.length)throw new Error('CSV датотека не садржи податке.');
+ const norm=v=>String(v||'').replace(/^\uFEFF/,'').trim()
+  .replace(/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/g,ch=>({'А':'a','Б':'b','В':'v','Г':'g','Д':'d','Ђ':'dj','Е':'e','Ж':'z','З':'z','И':'i','Ј':'j','К':'k','Л':'l','Љ':'lj','М':'m','Н':'n','Њ':'nj','О':'o','П':'p','Р':'r','С':'s','Т':'t','Ћ':'c','У':'u','Ф':'f','Х':'h','Ц':'c','Ч':'c','Џ':'dz','Ш':'s','а':'a','б':'b','в':'v','г':'g','д':'d','ђ':'dj','е':'e','ж':'z','з':'z','и':'i','ј':'j','к':'k','л':'l','љ':'lj','м':'m','н':'n','њ':'nj','о':'o','п':'p','р':'r','с':'s','т':'t','ћ':'c','у':'u','ф':'f','х':'h','ц':'c','ч':'c','џ':'dz','ш':'s'}[ch]||ch))
+  .toLocaleLowerCase('sr-RS').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+ const titleNames=['nastavna jedinica','naziv nastavne jedinice','naziv jedinice','naziv','jedinica','lesson','lesson title','title','tema'];
+ const moduleNames=['oblast/modul','oblast','modul','tematska celina','nastavna oblast','module'];
+ const typeNames=['tip casa','vrsta casa','tip','vrsta','oblik casa','type','lesson type'];
+ const first=records[0].map(norm);
+ let titleIndex=first.findIndex(h=>titleNames.includes(h));
+ let moduleIndex=first.findIndex(h=>moduleNames.includes(h));
+ let typeIndex=first.findIndex(h=>typeNames.includes(h));
+ let dataRows=records.slice(1);
+ if(titleIndex<0){
+  const firstCell=first[0]||'';
+  if(firstCell.includes('nastavna jedinica')||firstCell.includes('lesson title'))
+   throw new Error('Заглавље није препознато. Прва колона треба да буде „Наставна јединица“.');
+  titleIndex=0;moduleIndex=records[0].length>1?1:-1;typeIndex=records[0].length>2?2:-1;dataRows=records;
+ }
+ const isRepeatedHeader=cells=>{
+  const vals=cells.map(norm);
+  return titleNames.includes(vals[titleIndex]||'');
+ };
+ const imported=dataRows.map((cells,index)=>({line:index+2,title:String(cells[titleIndex]||'').replace(/^\uFEFF/,'').trim(),module:moduleIndex>=0?String(cells[moduleIndex]||'').trim():'',type:typeIndex>=0?String(cells[typeIndex]||'').trim():''}))
+  .filter(item=>item.title&&!isRepeatedHeader([item.title]));
+ if(!imported.length)throw new Error('Нису пронађене наставне јединице. Провери да ли CSV има попуњене редове испод заглавља.');
+ return imported;
 }
 function importSubjectUnits(event){
  const file=event.target.files&&event.target.files[0];if(!file)return;
@@ -2413,6 +2455,8 @@ function importSubjectUnits(event){
  reader.onload=()=>{
   try{
    const imported=parseSubjectUnitsCsv(reader.result);
+   const allowedTypes=['predavanje','vezbe','vezba','provera','sistematizacija'];
+   imported.forEach(item=>{if(item.type){const normalized=String(item.type).trim().toLocaleLowerCase('sr-RS').normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(!allowedTypes.includes(normalized))throw new Error('Непознат тип часа у реду '+item.line+': „'+item.type+'“. Дозвољено: Предавање, Вежбе, Провера, Систематизација.');}});
    const rows=subjectUnits(subject.notionSubject).map((row,index)=>({...row,__index:index}));
    rows.sort((a,b)=>{
     const da=String(a.date||'9999-99-99'),db=String(b.date||'9999-99-99');
