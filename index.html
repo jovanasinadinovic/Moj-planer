@@ -2512,19 +2512,26 @@ function handleSubjectUnitsPaste(event){
   else columns={title:0,type:1,group:2,date:3,status:4,module:5,order:6};
  }
  const domRows=Array.from(target.querySelectorAll('tr[data-unit-id]'));
- let destination;
- if(selectedUnitIds.size>1)destination=domRows.filter(row=>selectedUnitIds.has(row.dataset.unitId));
- else{
-  const start=event.target.closest('tr[data-unit-id]');
-  const index=domRows.indexOf(start);
-  if(index<0){alert('Прво кликни у ред од ког желиш да почне унос.');return;}
-  destination=domRows.slice(index,index+data.length);
- }
- if(!destination.length){alert('Нема изабраних редова за унос.');return;}
- if(data.length>destination.length){alert('Копираних је '+data.length+' редова, а изабрано је '+destination.length+'. Изабери још редова или започни у првом реду.');return;}
+ let startRow=null;
+ if(selectedUnitIds.size){
+  const selectedRows=domRows.filter(row=>selectedUnitIds.has(row.dataset.unitId));
+  startRow=selectedRows[0]||null;
+ }else startRow=event.target.closest('tr[data-unit-id]');
+ const startIndex=domRows.indexOf(startRow);
+ if(startIndex<0){alert('Прво изабери почетну картицу за унос.');return;}
+ const available=domRows.length-startIndex;
+ const defaultCount=Math.min(data.length,available);
+ const answer=window.prompt('Копирано је '+data.length+' редова. Колико редова желиш да унесеш од почетне картице?',String(defaultCount));
+ if(answer===null)return;
+ const requested=Number(String(answer).trim());
+ if(!Number.isInteger(requested)||requested<1){alert('Унеси цео број већи од нуле.');return;}
+ if(requested>data.length){alert('У clipboard-у има само '+data.length+' копираних редова.');return;}
+ if(requested>available){alert('Од изабране почетне картице тренутно је приказано још '+available+' редова. Учитај још картица или изабери ранију почетну картицу.');return;}
+ const destination=domRows.slice(startIndex,startIndex+requested);
+ const dataToInsert=data.slice(0,requested);
  const fieldMap={order:'order',date:'date',title:'title',type:'type',group:'group',status:'status',module:'module'};
  let changed=0;
- data.forEach((cells,index)=>{
+ dataToInsert.forEach((cells,index)=>{
   const id=destination[index]?.dataset.unitId;if(!id)return;
   const found=findUnit(id);if(!found)return;
   const next={...(unitOverrides[id]||{})};
