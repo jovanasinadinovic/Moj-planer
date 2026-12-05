@@ -3096,8 +3096,11 @@ function parsePastedLessonDate(value){
 }
 function handleSubjectUnitsPaste(event){
  const target=document.getElementById('subjectUnitTable');if(!target||!target.contains(event.target))return;
- const raw=event.clipboardData?.getData('text/plain');if(!raw||!/[\t\n]/.test(raw))return;
- const matrix=raw.replace(/\r/g,'').split('\n').filter((line,index,arr)=>line!==''||index<arr.length-1).map(line=>line.split('\t'));
+ const raw=event.clipboardData?.getData('text/plain');if(!raw||!raw.trim())return;
+ // Accept plain text from Word/Notion as well as copied tables. A single title
+ // fills the clicked lesson; multiple paragraphs fill consecutive lessons.
+ const normalizedRaw=raw.replace(/\r\n?/g,'\n').trim();
+ const matrix=normalizedRaw.split('\n').filter(line=>line.trim()!=='').map(line=>line.split('\t'));
  if(!matrix.length)return;
  event.preventDefault();
  const headers=matrix[0].map(normalizePastedHeader);
