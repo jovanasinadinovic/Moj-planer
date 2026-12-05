@@ -2387,7 +2387,7 @@ function openSubject(id){selectedSubjectId=id;loadSubjectUnitSortPreference();hi
 function openUnitInSubjectList(id){
  const found=findUnit(id);if(!found)return;
  const subject=notionSubjects2026_27.find(item=>item.notionSubject===found.subject);if(!subject)return;
- selectedSubjectId=subject.id;selectedUnitId=null;highlightedUnitId=id;
+ selectedSubjectId=subject.id;loadSubjectUnitSortPreference();selectedUnitId=null;highlightedUnitId=id;
  activeNav='Nastavne jedinice';activeUnitFilter='all';subjectUnitSearch='';
  subjectUnitVisibleCount=Math.max(50,(notionLessonRows2026_27[found.subject]||[]).length);
  selectedUnitIds.clear();
@@ -3336,6 +3336,7 @@ function restorePreviousViewState(){
   const state=JSON.parse(raw);if(!state||!navItems.some(([label])=>label===state.activeNav))return;
   activeNav=state.activeNav;
   selectedSubjectId=state.selectedSubjectId||null;
+  loadSubjectUnitSortPreference();
   selectedUnitId=state.selectedUnitId||null;
   if(state.activeDate)activeDate=parse(state.activeDate);
   if(['day','week','month'].includes(state.view))view=state.view;
