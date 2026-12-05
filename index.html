@@ -1763,6 +1763,23 @@ let selectedUnitId=null;
 function saveUnitOverrides(){localStorage.setItem('moj-planer-unit-overrides',JSON.stringify(unitOverrides));}
 function saveUnitSections(){localStorage.setItem('moj-planer-unit-sections',JSON.stringify(unitSectionState));}
 function mergedUnit(row){return {...row,...(unitOverrides[row.id]||{})};}
+// One-time recovery for the 2-7 Култура становања dates erased by the unsafe auto-fill.
+// The canonical dates are restored from the saved curriculum rows; the first four
+// September dates were confirmed in the user's earlier planner view.
+const KULTURA_27_DATE_RECOVERY='kultura-2-7-date-recovery-v1';
+if(!localStorage.getItem(KULTURA_27_DATE_RECOVERY)){
+ const cultureRows=notionLessonRows2026_27['2-7 Култура становања']||[];
+ cultureRows.forEach(row=>{
+  const old=unitOverrides[row.id];
+  if(!old)return;
+  delete old.date;
+  delete old.dateManuallySet;
+  delete old.scheduleOccurrenceOffset;
+  if(!Object.keys(old).length)delete unitOverrides[row.id];
+ });
+ saveUnitOverrides();
+ localStorage.setItem(KULTURA_27_DATE_RECOVERY,'yes');
+}
 // Ciljana korekcija nastavnih jedinica za Statiku II-3 prema dostavljenom PDF planu.
 // Uklanja zastarele ručne izmene naziva, rednog broja, modula i tipa samo za ovaj predmet.
 const STATIKA_II3_FIX='statika-ii3-pdf-sequence-v2';
@@ -2186,7 +2203,17 @@ function autoFillSubjectDates(scope){
  const previous={};
  rows.forEach(row=>{previous[row.id]={...(unitOverrides[row.id]||{})};});
  const freshIndex=getCurriculumScheduleIndex();
- let updated=0,unmapped=0,keptOutsideMonth=0;
+ const sourceRows=[...(notionLessonRows2026_27[subject.notionSubject]||[]),...(extraSubjectUnits[subject.notionSubject]||[])];
+ const sourceById=new Map(sourceRows.map(x=>[x.id,x]));
+ const mappedInScope=rows.filter(row=>{
+  const date=freshIndex.byLessonId[row.id]?.date||'';
+  return date&&(scope==='year'||date.slice(0,7)===month);
+ }).length;
+ if((scope==='year'&&mappedInScope<Math.ceil(rows.length*0.8))||(scope==='month'&&mappedInScope===0)){
+  alert('Нисам пронашла довољно одговарајућих термина у распореду ('+mappedInScope+' од '+rows.length+'). Ништа није промењено и постојећи датуми су сачувани. Провери распоред предмета и парност пре поновног покушаја.');
+  return;
+ }
+ let updated=0,unmapped=0,keptOutsideMonth=0,conflicts=0;
  rows.forEach(row=>{
   const mapping=freshIndex.byLessonId[row.id];
   const inScope=scope==='year'||(mapping?.date&&mapping.date.slice(0,7)===month);
@@ -2202,15 +2229,20 @@ function autoFillSubjectDates(scope){
    return;
   }
   const next={...(unitOverrides[row.id]||{})};
-  if(mapping?.date){
+  const sourceRow=sourceById.get(row.id);
+  const canonicalDate=sourceRow?.date||previous[row.id]?.date||row.date||'';
+  if(mapping?.date&&(!canonicalDate||mapping.date===canonicalDate)){
    next.date=mapping.date;
    next.dateManuallySet=true;
    delete next.scheduleOccurrenceOffset;
    updated++;
+  }else if(mapping?.date&&canonicalDate&&mapping.date!==canonicalDate){
+   // A conflicting timetable result must not overwrite a known lesson date.
+   next.date=canonicalDate;
+   next.dateManuallySet=previous[row.id]?.dateManuallySet===true;
+   conflicts++;
   }else{
    // No timetable match is not permission to erase the date.
-   const sourceRow=(notionLessonRows2026_27[subject.notionSubject]||[]).find(x=>x.id===row.id)
-    ||(extraSubjectUnits[subject.notionSubject]||[]).find(x=>x.id===row.id);
    const preservedDate=previous[row.id]?.date||sourceRow?.date||row.date||'';
    if(preservedDate){
     next.date=preservedDate;
@@ -2226,7 +2258,7 @@ function autoFillSubjectDates(scope){
  saveUnitOverrides();
  curriculumScheduleIndexCache=null;
  renderSubjectDetail();
- alert('Поново је израчунато '+updated+' датума '+scopeLabel+'.'+(unmapped?' За '+unmapped+' часова није пронађен одговарајући термин у распореду; датум је остављен празан.':'')+(scope==='month'&&keptOutsideMonth?' Датуми ван изабраног месеца нису мењани.':''));
+ alert('Проверено је '+updated+' датума '+scopeLabel+'.'+(unmapped?' За '+unmapped+' часова није пронађен термин; постојећи датум је сачуван.':'')+(conflicts?' За '+conflicts+' часова распоред се није слагао са сачуваним датумом, па датум није мењан.':'')+(scope==='month'&&keptOutsideMonth?' Датуми ван изабраног месеца нису мењани.':''));
 }
 function clearSubjectUnitTitles(){
  const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
