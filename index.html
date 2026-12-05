@@ -827,7 +827,7 @@ button.schedule-event.schedule-event.meeting-entry small{
 @media(max-width:650px){.annual-overview-intro{display:block}.annual-overview-actions{margin-top:12px;min-width:0}.annual-overview-summary{grid-template-columns:1fr}.annual-day{min-height:90px;padding:3px 2px}.annual-event-name,.annual-event-time{font-size:6px}.annual-overview-intro h1{font-size:22px}}
 
 /* Annual Dashboard lesson-count summary */
-.annual-subject-counts{margin-top:20px;overflow:hidden;border:1px solid #e7ecf1;border-radius:13px;background:#fff;box-shadow:0 2px 8px rgba(36,51,70,.025)}
+.annual-subject-counts{margin:0 0 16px;overflow:hidden;border:1px solid #e7ecf1;border-radius:13px;background:#fff;box-shadow:0 2px 8px rgba(36,51,70,.025)}
 .annual-counts-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-bottom:1px solid #edf1f4}
 .annual-counts-head h2{margin:4px 0 0;color:#3c4b5d;font:800 17px Manrope}
 .annual-counts-head p{margin:5px 0 0;color:#85919f;font-size:10px;line-height:1.5}
@@ -3895,13 +3895,6 @@ function renderAnnualOverview(){
     </select>
    </div>
   </div>
-  <div class="annual-overview-summary">
-   <div><b>${allEvents.length}</b><span>Укупно термина у Dashboard-у</span></div>
-   <div><b>${monthsList.length}</b><span>Месеци у школској години</span></div>
-   <div><b>${availableSubjects.length}</b><span>Предмета у распореду</span></div>
-  </div>
-  <div class="annual-overview-note"><span>ⓘ</span> Приказ користи исте датуме, парност, блок-изузетке и повезане наставне јединице као Dashboard. Клик на час отвара његов детаљ, а клик на датум отвара дневни приказ Dashboard-а.</div>
-  <div class="annual-months-grid">${monthsList.map(renderAnnualMonth).join('')}</div>
   <section class="annual-subject-counts">
    <header class="annual-counts-head">
     <div><div class="annual-month-kicker">ПРЕГЛЕД ФОНДА</div><h2>Број часова по предметима</h2>
@@ -3923,6 +3916,14 @@ function renderAnnualOverview(){
    </div>
    <div class="annual-counts-foot">Састанци, обавезе и други календарски уноси нису урачунати као наставни часови. Филтер предмета изнад примењује се и на ову табелу.</div>
   </section>
+  <div class="annual-overview-summary">
+   <div><b>${dashboardCountTotal}</b><span>Часова у Dashboard-у за годину</span></div>
+   <div><b>${monthsList.length}</b><span>Месеци у школској години</span></div>
+   <div><b>${availableSubjects.length}</b><span>Предмета у распореду</span></div>
+  </div>
+  <div class="annual-overview-note"><span>ⓘ</span> Приказ користи исте датуме, парност, блок-изузетке и повезане наставне јединице као Dashboard. Клик на час отвара његов детаљ, а клик на датум отвара дневни приказ Dashboard-а.</div>
+  <div class="annual-months-grid">${monthsList.map(renderAnnualMonth).join('')}</div>
+
  </div>`;
 }
 function render(){if(activeNav==='Podešavanja'){renderSettings();return;}if(activeNav==='Školske godine'){renderSchoolYears();return;}if(activeNav==='Režimi rasporeda'){renderRegimes();return;}if(activeNav==='Raspored'){renderScheduleManager();return;}if(activeNav==='Školski kalendar'){schoolCalendarTab='calendar';renderSchoolCalendar();return;}if(activeNav==='Blok nastava'){schoolCalendarTab='blocks';renderBlockCalendar();return;}if(activeNav==='Nastavne jedinice'){if(selectedUnitId)renderLessonPage();else if(selectedSubjectId)renderSubjectDetail();else renderSubjects();return;}if(activeNav==='Godišnji pregled'){renderAnnualOverview();return;}if(activeNav!=='Dashboard'){document.getElementById('mainContent').innerHTML=`<div class="placeholder"><div class="eyebrow">MOJ PLANER</div><h1>${esc(activeNav)}</h1><p>Ovaj modul je predviđen u specifikaciji aplikacije. Trenutno radimo prvi Dashboard prototip, a ostali moduli dolaze u narednim fazama.</p><button class="secondary" onclick="goNav('Dashboard')">← Nazad na Dashboard</button></div>`;return;}
