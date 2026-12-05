@@ -2079,8 +2079,11 @@ function subjectUnits(subject){
   const manualDateIsWorking=override.dateManuallySet===true&&override.date&&schoolDayInfo(override.date).type==='working';
   // Use the same Dashboard-first rule for imported/additional lesson rows.
   const fallbackDate=manualDateIsWorking?override.date:(row.date||'');
-  // A timetable-generated row must not fall back to a stale date if its Dashboard slot disappeared.
-  const date=mapping?.date||(row.source==='regular-timetable'?'':(fallbackDate&&schoolDayInfo(fallbackDate).type==='working'?fallbackDate:''));
+  // The saved date on a regular-timetable row is the exact Dashboard occurrence
+  // used when the row was generated. Keep it visible even if the optional
+  // secondary occurrence index cannot be rebuilt (e.g. after an import).
+  const savedDashboardDate=row.source==='regular-timetable'&&row.date&&schoolDayInfo(row.date).type==='working'?row.date:'';
+  const date=mapping?.date||(manualDateIsWorking?override.date:(savedDashboardDate|| (fallbackDate&&schoolDayInfo(fallbackDate).type==='working'?fallbackDate:'')));
   return {...row,...override,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
  return base.concat(added);
