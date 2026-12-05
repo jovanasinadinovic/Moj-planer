@@ -2409,7 +2409,14 @@ function renderSubjectUnitTable(){
  const query=subjectUnitSearch.trim().toLocaleLowerCase('sr-RS');
  let filtered=all.filter(x=>activeUnitFilter==='all'||(activeUnitFilter==='Без статуса'?!x.status:x.status===activeUnitFilter));
  if(query)filtered=filtered.filter(x=>[x.title,x.module,x.type,x.group,x.date,x.notes].join(' ').toLocaleLowerCase('sr-RS').includes(query));
- filtered.sort((a,b)=>{if(a.date&&b.date&&a.date!==b.date)return a.date.localeCompare(b.date);if(a.date&&!b.date)return -1;if(!a.date&&b.date)return 1;return (a.order??9999)-(b.order??9999)||(a.period??99)-(b.period??99);});
+ filtered.sort((a,b)=>{
+  const aNew=String(a.id||'').startsWith('extra-'),bNew=String(b.id||'').startsWith('extra-');
+  if(aNew!==bNew)return aNew?1:-1;
+  if(aNew&&bNew)return String(a.id).localeCompare(String(b.id));
+  if(a.date&&b.date&&a.date!==b.date)return a.date.localeCompare(b.date);
+  if(a.date&&!b.date)return -1;if(!a.date&&b.date)return 1;
+  return (a.order??9999)-(b.order??9999)||(a.period??99)-(b.period??99);
+ });
  const visible=filtered.slice(0,subjectUnitVisibleCount),visibleIds=new Set(visible.map(x=>x.id));
  const groups=[{key:'Одржано',label:'Одржано',css:'done'},{key:'Планирано',label:'Планирано',css:'planned'},{key:'Померање',label:'Померање',css:'moved'},{key:'Отказано',label:'Отказано',css:'cancelled'},{key:'Без статуса',label:'Без статуса',css:'unset'}];
  const renderGroup=g=>{
