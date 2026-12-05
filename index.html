@@ -3043,7 +3043,7 @@ function renderSubjectUnitTable(){
 
 function navRender(){document.getElementById('nav').innerHTML=navItems.map(([label,ico])=>label===label.toUpperCase()&&label.length>1?`<div class="nav-label">${label}</div>`:`<button class="${activeNav===label?'active':''}" onclick="goNav('${label}')"><span class="ico">${ico}</span><span>${label}</span>${label==='Pismene provere'?'<span class="nav-count">2</span>':''}</button>`).join('');}
 function toggleMenu(on){document.getElementById('sidebar').classList.toggle('open',on);document.getElementById('scrim').classList.toggle('show',on)}
-function goNav(label){activeNav=label;if(label!=='Nastavne jedinice')selectedSubjectId=null;document.getElementById('crumb').textContent=label;navRender();render();toggleMenu(false)}
+function goNav(label){activeNav=label;if(label!=='Nastavne jedinice'){selectedSubjectId=null;selectedUnitId=null;}else{selectedSubjectId=null;selectedUnitId=null;selectedUnitIds.clear();highlightedUnitId=null;}document.getElementById('crumb').textContent=label;navRender();render();toggleMenu(false)}
 function movePeriod(n){if(view==='month')activeDate=new Date(activeDate.getFullYear(),activeDate.getMonth()+n,1);else activeDate=plus(activeDate,n*(view==='week'?7:1));render()}
 function today(){let now=new Date();if(key(now)<schoolYear.start||key(now)>schoolYear.end)now=parse(schoolYear.start);activeDate=now;render()}
 function dayLessons(d){return lessons.filter(x=>x.date===key(d)).sort((a,b)=>a.start.localeCompare(b.start));}
