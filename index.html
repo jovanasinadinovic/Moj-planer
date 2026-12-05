@@ -1703,6 +1703,28 @@ if(!localStorage.getItem(STATIKA_II3_SEQUENCE)){
  localStorage.setItem(STATIKA_II3_SEQUENCE,'yes');
 }
 
+// Reset stale per-lesson date/occurrence overrides for Statika II-3.
+// Exercises and lectures keep their own timetable tracks and original lesson numbers.
+// The fixed III-module systematization remains exercise lesson 16 on 29 Dec 2026.
+const STATIKA_II3_SEQUENCE_V5='statika-ii3-sequence-v5';
+if(!localStorage.getItem(STATIKA_II3_SEQUENCE_V5)){
+ const statikaRows=notionLessonRows2026_27['2-3 Статика и отпорност материјала']||[];
+ statikaRows.forEach(row=>{
+  const override=unitOverrides[row.id]||{};
+  delete override.date;
+  delete override.dateManuallySet;
+  delete override.scheduleOccurrenceOffset;
+  if(row.group==='1. група'&&Number(row.order)===16){
+   override.date='2026-12-29';
+   override.dateManuallySet=true;
+  }
+  if(Object.keys(override).length)unitOverrides[row.id]=override;
+  else delete unitOverrides[row.id];
+ });
+ saveUnitOverrides();
+ localStorage.setItem(STATIKA_II3_SEQUENCE_V5,'yes');
+}
+
 
 let curriculumScheduleIndexCache=null;
 function curriculumNormalize(value){
