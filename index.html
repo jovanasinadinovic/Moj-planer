@@ -2007,6 +2007,10 @@ function getCurriculumScheduleIndex(){
     originalOccurrences.sort(sortOccurrences);
     occurrences.sort(sortOccurrences);
     const claimedOccurrenceIndexes=new Set();
+    // A weekly Dashboard assignment repeats across the school year. Keep a separate
+    // chronological cursor for each assignment ID so missing/stale row dates do not
+    // make the first September occurrences disappear.
+    const assignmentOccurrenceCursors=new Map();
     // The register's lesson number is shared by a lecture/practice pair.
     // It is NOT the zero-based position inside each independent timetable track:
     // e.g. theory has no row 16 when practice has the III-module systematization.
@@ -2027,11 +2031,22 @@ function getCurriculumScheduleIndex(){
      const override=unitOverrides[row.id]||{};
      // Timetable-generated lesson rows already carry the exact Dashboard occurrence.
      // Resolve by assignment ID + date, never by their position in a regenerated list.
-     if(row.source==='regular-timetable'&&row.assignmentId){
-      const exactDate=override.dateManuallySet===true&&override.date?override.date:row.date;
-      occurrenceIndex=occurrences.findIndex((item,index)=>
-       item.assignmentId===row.assignmentId&&item.date===exactDate&&!claimedOccurrenceIndexes.has(index)
-      );
+     if(row.assignmentId){
+      const assignmentKey=String(row.assignmentId);
+      const assignmentOrdinal=assignmentOccurrenceCursors.get(assignmentKey)||0;
+      assignmentOccurrenceCursors.set(assignmentKey,assignmentOrdinal+1);
+      const assignmentCandidates=occurrences
+       .map((item,index)=>({item,index}))
+       .filter(x=>x.item.assignmentId===row.assignmentId);
+      // Dashboard owns the date for regular timetable rows. Ignore stale dates
+      // copied into the row by an earlier import or auto-fill; walk this assignment's
+      // real occurrences from the first teaching week of the school year.
+      const sequenceCandidate=assignmentCandidates[assignmentOrdinal];
+      if(sequenceCandidate&&!claimedOccurrenceIndexes.has(sequenceCandidate.index))occurrenceIndex=sequenceCandidate.index;
+      else{
+       const nextAvailable=assignmentCandidates.find(x=>!claimedOccurrenceIndexes.has(x.index));
+       occurrenceIndex=nextAvailable?nextAvailable.index:-1;
+      }
      }else if(override.dateManuallySet===true&&override.date){
       const matchingIndexes=[];
       occurrences.forEach((item,index)=>{if(item.date===override.date&&!claimedOccurrenceIndexes.has(index))matchingIndexes.push(index);});
@@ -2544,14 +2559,21 @@ function importSubjectUnits(event){
    const importedTypeMap={'predavanje':'Предавање','предавање':'Предавање','obrada':'Предавање','обрада':'Предавање','vezbe':'Вежбе','вежбе':'Вежбе','vezba':'Вежбе','вежба':'Вежбе','provera':'Провера','провера':'Провера','sistematizacija':'Систематизација','систематизација':'Систематизација'};
    imported.forEach(item=>{if(item.type&&!importedTypeMap[String(item.type).trim().toLocaleLowerCase('sr-RS')])throw new Error('Непознат тип часа у реду '+item.line+': „'+item.type+'“. Дозвољено: Обрада/Предавање, Вежбе, Провера, Систематизација.');});
    const rows=subjectUnits(subject.notionSubject).map((row,index)=>({...row,__index:index}));
-   rows.sort((a,b)=>{
-    const da=String(a.date||'9999-99-99'),db=String(b.date||'9999-99-99');
-    if(da!==db)return da.localeCompare(db);
-    const pa=Number(a.period)||9999,pb=Number(b.period)||9999;
-    if(pa!==pb)return pa-pb;
-    const oa=Number(a.order)||9999,ob=Number(b.order)||9999;
-    return oa-ob||a.__index-b.__index;
-   });
+   const allRowsHaveDashboardAssignment=rows.length>0&&rows.every(row=>row.assignmentId);
+   if(allRowsHaveDashboardAssignment){
+    // The generated card array was created chronologically from schoolYear.start.
+    // Preserve that order, including cards whose display date has not resolved yet.
+    rows.sort((a,b)=>a.__index-b.__index);
+   }else{
+    rows.sort((a,b)=>{
+     const da=String(a.date||'9999-99-99'),db=String(b.date||'9999-99-99');
+     if(da!==db)return da.localeCompare(db);
+     const pa=Number(a.period)||9999,pb=Number(b.period)||9999;
+     if(pa!==pb)return pa-pb;
+     const oa=Number(a.order)||9999,ob=Number(b.order)||9999;
+     return oa-ob||a.__index-b.__index;
+    });
+   }
    if(!rows.length)throw new Error('Овај предмет нема припремљене картице часова. Прво провери редовни распоред.');
    if(imported.length>rows.length)throw new Error('У датотеци има '+imported.length+' наставних јединица, а предмет има '+rows.length+' картица из календара. Ништа није увезено. Подели садржај у више увоза или провери број часова.');
    const already=imported.filter((item,i)=>!!rows[i].title).length;
