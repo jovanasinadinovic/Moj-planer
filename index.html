@@ -194,6 +194,15 @@
 .unit-clear-order-button{color:#627b9a!important}
 .unit-clear-type-button{color:#9a7251!important;background:#fbf7f2!important;border-color:#eadfd2!important}
 .unit-fill-series-button{color:#527f63!important;background:#f3f8f4!important;border-color:#d8e8dc!important}
+.unit-auto-date-button{color:#557c9c!important;background:#f2f7fb!important;border-color:#d9e5ef!important}
+.unit-auto-date-panel{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0;padding:12px 14px;border:1px solid #dce6ef;border-radius:10px;background:#f7fafc}
+.unit-auto-date-panel[hidden]{display:none}
+.unit-auto-date-description{display:flex;flex-direction:column;gap:3px;flex:1 1 100%;font:500 10px Manrope;color:#728091}
+.unit-auto-date-description b{font-size:11px;color:#4f6f8e}
+.unit-auto-date-panel label{font:600 11px Manrope;color:#5e7183}
+.unit-auto-date-panel select{height:34px;min-width:130px;padding:0 9px;border:1px solid #d9e4ec;border-radius:7px;background:#fff;color:#526b80;font:600 11px Manrope}
+.unit-auto-date-panel button{min-height:34px;font-size:10px}
+.unit-auto-date-year{padding:7px 11px;border:1px solid #d6e0e9;border-radius:7px;background:#fff;color:#58718a;font:700 10px Manrope;cursor:pointer}
 .unit-add-card{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:5px 14px;border:1px solid #d7e5dc;border-radius:9px;background:#f2f8f4;color:#527d63;cursor:pointer;text-align:left;transition:background .15s,border-color .15s,transform .15s}
 .unit-add-card:hover{background:#eaf4ed;border-color:#bcd5c4;transform:translateY(-1px)}
 .unit-add-icon{display:grid;place-items:center;width:29px;height:29px;border-radius:8px;background:#dfede3;color:#4e8060;font-size:20px;font-weight:500}
@@ -2096,6 +2105,29 @@ function changeUnitType(id,value){
  unitOverrides[id]={...(unitOverrides[id]||{}),type:value||''};
  saveUnitOverrides();curriculumScheduleIndexCache=null;renderSubjectDetail();
 }
+function toggleAutoDatePanel(){
+ const panel=document.getElementById('unitAutoDatePanel');if(panel)panel.hidden=!panel.hidden;
+}
+function autoFillSubjectDates(scope){
+ const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
+ const month=document.getElementById('unitAutoDateMonth')?.value||'';
+ const rows=subjectUnits(subject.notionSubject);
+ const index=getCurriculumScheduleIndex();
+ const eligible=rows.filter(row=>{
+  const override=unitOverrides[row.id]||{};
+  if(override.dateManuallySet===true)return false;
+  const mapping=index.byLessonId[row.id];
+  if(!mapping?.date)return false;
+  return scope==='year'||mapping.date.slice(0,7)===month;
+ });
+ const skippedManual=rows.filter(row=>(unitOverrides[row.id]||{}).dateManuallySet===true).length;
+ const unmapped=rows.filter(row=>(unitOverrides[row.id]||{}).dateManuallySet!==true&&!index.byLessonId[row.id]?.date).length;
+ if(!eligible.length){alert(scope==='month'?'За изабрани месец нема часова са препознатим датумом. Провери редне бројеве, типове часова и распоред.':'Нема часова за које је могуће израчунати датум. Провери редне бројеве, типове часова и распоред.');return;}
+ if(!confirm('Планер је пронашао '+eligible.length+' часова за попуњавање '+(scope==='month'?'у изабраном месецу':'током целе школске године')+'. Ручно измењени датуми ('+skippedManual+') неће бити промењени. Наставити?'))return;
+ eligible.forEach(row=>{const mapping=index.byLessonId[row.id];unitOverrides[row.id]={...(unitOverrides[row.id]||{}),date:mapping.date,dateManuallySet:false};});
+ saveUnitOverrides();curriculumScheduleIndexCache=null;renderSubjectDetail();
+ alert('Датуми су попуњени за '+eligible.length+' часова.'+(skippedManual?' Ручно измењених датума сачувано: '+skippedManual+'.':'')+(unmapped?' Часова без довољно података за аутоматско одређивање: '+unmapped+'.':''));
+}
 function clearSubjectUnitTitles(){
  const subject=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!subject)return;
  const rows=subjectUnits(subject.notionSubject);
@@ -2410,7 +2442,7 @@ function renderSubjectDetail(){
  <div class="unit-status-grid"><div class="unit-status-card done"><span>ОДРЖАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${held}</b><small>Преузето из Notion-а</small></div><div class="unit-status-card planned"><span>ПЛАНИРАНЕ НАСТАВНЕ ЈЕДИНИЦЕ</span><b>${planned}</b><small>Према плану наставе</small></div><div class="unit-status-card other"><span>ОСТАЛИ СТАТУСИ</span><b>${other}</b><small>Померање, отказано и без статуса</small></div></div>
  <section class="panel sequence-shift-panel"><div class="sequence-shift-heading"><div><div class="kicker">ИЗМЕНА РЕДОСЛЕДА НАСТАВЕ</div></div></div><div class="sequence-shift-controls"><label><select id="sequenceShiftUnit">${rows.slice().sort((a,b)=>(a.order??9999)-(b.order??9999)).map(row=>{const u=mergedUnit(row);return '<option value="'+esc(row.id)+'">'+esc((row.order??'')+'. '+u.title+(u.group?' · '+u.group:''))+'</option>';}).join('')}</select></label><label><span>Нови датум</span><input id="sequenceShiftDate" type="date" lang="sr-Latn"></label><button class="primary" onclick="previewSequenceShift()">Помери план</button></div><div class="sequence-shift-note">Померају се само наредне јединице истог типа часа и исте групе. Остали типови часова и групе остају непромењени.</div></section>
  <section class="panel subject-units-panel"><div class="panel-head"><div><div class="kicker">ЕВИДЕНЦИЈА НАСТАВЕ</div><h2>Наставне јединице <span class="unit-total-badge">${currentRows.length}</span></h2></div><span class="subject-class">${s.className}</span></div>
- <div class="unit-table-controls"><label class="unit-search"><span>⌕</span><input id="subjectUnitSearch" type="search" placeholder="Претражи наставне јединице..." value="${esc(subjectUnitSearch)}" oninput="filterSubjectUnits(this.value)"></label><div class="unit-filter-tabs" id="unitFilterTabs"></div></div><div class="unit-bulk-edit-actions"><button type="button" class="unit-clear-title-button" onclick="clearSubjectUnitTitles()">Обриши све наслове лекција</button><button type="button" class="unit-clear-order-button" onclick="clearSubjectUnitOrders()">Обриши све редне бројеве</button><button type="button" class="unit-clear-type-button" onclick="clearSubjectUnitTypes()">Обриши тип часа</button><button type="button" class="unit-fill-series-button" onclick="fillSubjectOrderSeries()">Настави нумерацију по примеру</button><button type="button" class="unit-add-card" onclick="toggleAddSubjectUnits()"><span class="unit-add-icon">＋</span><span><b>Додај час</b><small>Додај нове редове</small></span></button></div><div class="unit-add-panel" id="addSubjectUnitsPanel" hidden><label for="newSubjectUnitCount">Колико часова желиш да додаш?</label><input id="newSubjectUnitCount" type="number" min="1" max="50" step="1" value="1" onkeydown="if(event.key==='Enter')addSubjectUnits()"><button type="button" class="primary" onclick="addSubjectUnits()">Додај часове</button></div><div class="unit-selection-help">Кликни на ред или превуци мишем преко више редова да их селектујеш. За појединачно уређивање кликни на назив наставне јединице.</div>
+ <div class="unit-table-controls"><label class="unit-search"><span>⌕</span><input id="subjectUnitSearch" type="search" placeholder="Претражи наставне јединице..." value="${esc(subjectUnitSearch)}" oninput="filterSubjectUnits(this.value)"></label><div class="unit-filter-tabs" id="unitFilterTabs"></div></div><div class="unit-bulk-edit-actions"><button type="button" class="unit-clear-title-button" onclick="clearSubjectUnitTitles()">Обриши све наслове лекција</button><button type="button" class="unit-clear-order-button" onclick="clearSubjectUnitOrders()">Обриши све редне бројеве</button><button type="button" class="unit-clear-type-button" onclick="clearSubjectUnitTypes()">Обриши тип часа</button><button type="button" class="unit-fill-series-button" onclick="fillSubjectOrderSeries()">Настави нумерацију по примеру</button><button type="button" class="unit-auto-date-button" onclick="toggleAutoDatePanel()">Попуни датуме</button><button type="button" class="unit-add-card" onclick="toggleAddSubjectUnits()"><span class="unit-add-icon">＋</span><span><b>Додај час</b><small>Додај нове редове</small></span></button></div><div class="unit-add-panel" id="addSubjectUnitsPanel" hidden><label for="newSubjectUnitCount">Колико часова желиш да додаш?</label><input id="newSubjectUnitCount" type="number" min="1" max="50" step="1" value="1" onkeydown="if(event.key==='Enter')addSubjectUnits()"><button type="button" class="primary" onclick="addSubjectUnits()">Додај часове</button></div><div class="unit-auto-date-panel" id="unitAutoDatePanel" hidden><div class="unit-auto-date-description"><b>Аутоматско попуњавање датума</b><span>Датуми се рачунају из парног/непарног распореда, радних дана и школског календара. Ручно измењени датуми остају сачувани.</span></div><label for="unitAutoDateMonth">Месец</label><select id="unitAutoDateMonth"><option value="2026-09">септембар 2026.</option><option value="2026-10">октобар 2026.</option><option value="2026-11">новембар 2026.</option><option value="2026-12">децембар 2026.</option><option value="2027-01">јануар 2027.</option><option value="2027-02">фебруар 2027.</option><option value="2027-03">март 2027.</option><option value="2027-04">април 2027.</option><option value="2027-05">мај 2027.</option><option value="2027-06">јун 2027.</option></select><button type="button" class="primary" onclick="autoFillSubjectDates('month')">Попуни изабрани месец</button><button type="button" class="unit-auto-date-year" onclick="autoFillSubjectDates('year')">Попуни целу школску годину</button></div><div class="unit-selection-help">Кликни на ред или превуци мишем преко више редова да их селектујеш. За појединачно уређивање кликни на назив наставне јединице.</div>
  <div id="subjectUnitTable"></div>
  </section>
  <div class="notion-source-note">Приказују се наставне јединице из школске 2026/27. године. Претрага и филтери раде унутар овог предмета, а подаци остају ускладиштени у самом планеру.</div>
