@@ -1932,7 +1932,7 @@ function getCurriculumScheduleIndex(){
   // regular-timetable rows replace the archived base rows for occurrence mapping.
   // Hidden archived rows must not consume the first N calendar occurrences.
   const hasTimetableRows=addedRows.some(row=>row.source==='regular-timetable');
-  const sourceRows=hasTimetableRows?[...addedRows]:[...baseRows,...addedRows];
+  const sourceRows=hasTimetableRows?addedRows.filter(row=>row.source==='regular-timetable'):[...baseRows,...addedRows];
   const rows=sourceRows.map((row,index)=>{
    const baseOrder=Number(row.order);
    return {...mergedUnit(row),_scheduleSequence:Number.isInteger(baseOrder)&&baseOrder>0?baseOrder:index+1,_scheduleSourceIndex:index};
@@ -2072,7 +2072,8 @@ function subjectUnits(subject){
   const manualDateIsWorking=override.dateManuallySet===true&&override.date&&schoolDayInfo(override.date).type==='working';
   // Use the same Dashboard-first rule for imported/additional lesson rows.
   const fallbackDate=manualDateIsWorking?override.date:(row.date||'');
-  const date=mapping?.date||(fallbackDate&&schoolDayInfo(fallbackDate).type==='working'?fallbackDate:'');
+  // A timetable-generated row must not fall back to a stale date if its Dashboard slot disappeared.
+  const date=mapping?.date||(row.source==='regular-timetable'?'':(fallbackDate&&schoolDayInfo(fallbackDate).type==='working'?fallbackDate:''));
   return {...row,...override,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
  return base.concat(added);
