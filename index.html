@@ -776,7 +776,9 @@ button.schedule-event.schedule-event.meeting-entry small{
 .planner-history-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:0 9px;border:1px solid #e1e7ed;border-radius:8px;background:#fff;color:#607184;font:700 10px Manrope,sans-serif;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .planner-history-btn span{font:400 17px/1 'DM Sans',sans-serif}
 .planner-history-btn:not(:disabled):hover{background:#f1f5f9;border-color:#c8d5e2;color:#405f81}
-.planner-history-btn:disabled{opacity:.4;cursor:not-allowed;background:#f8f9fa}
+.planner-history-btn:disabled{opacity:.78;cursor:not-allowed;background:#f8f9fa;color:#687789;border-color:#dfe5eb}
+.planner-history-actions,.planner-history-btn{visibility:visible!important}
+.planner-history-actions{display:flex!important}
 @media(max-width:720px){.planner-history-btn{min-height:34px;padding:0 7px;font-size:9px}.planner-history-actions{gap:4px}}
 </style>
 </head>
@@ -2214,6 +2216,21 @@ function subjectUnits(subject){
  });
  return base.concat(added);
 }
+function restoreHiddenSubjectUnits(){
+ const s=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!s)return;
+ const ids=[...(notionLessonRows2026_27[s.notionSubject]||[]),...(extraSubjectUnits[s.notionSubject]||[])].map(row=>row.id);
+ let restored=0;
+ ids.forEach(id=>{
+  const old=unitOverrides[id];
+  if(old&&old.hiddenFromSubjectList===true){
+   delete old.hiddenFromSubjectList;
+   if(!Object.keys(old).length)delete unitOverrides[id];
+   restored++;
+  }
+ });
+ if(restored){saveUnitOverrides();selectedUnitIds.clear();renderSubjectDetail();}
+ else alert('Нема сакривених наставних јединица за враћање.');
+}
 function hideSubjectUnit(id){
  const found=findUnit(id);if(!found)return;
  if(!confirm('Ukloniti ovu jedinicu iz „Mojih nastavnih jedinica“?\n\n'+found.row.title+'\n\nOna će biti sakrivena samo u evidenciji ovog predmeta. Ne briše se blok-nastava niti raspored časova.'))return;
@@ -3020,7 +3037,7 @@ function renderSubjectUnitTable(){
  const target=document.getElementById('subjectUnitTable');if(!target)return;
  const bulkBar='<div class="unit-bulk-bar" id="unitBulkBar" '+(selectedUnitIds.size?'':'hidden')+'><strong><span data-selected-count>'+selectedUnitIds.size+'</span> изабрано</strong><button type="button" id="copySelectedUnitsButton" onclick="copySelectedUnits()">Копирај редове</button><select id="bulkUnitStatus"><option value="__keep__">Не мењај статус</option><option value="Планирано">Планирано</option><option value="Одржано">Одржано</option><option value="Померање">Померање</option><option value="Отказано">Отказано</option><option value="">Без статуса</option></select><select id="bulkUnitType"><option value="">Не мењај тип часа</option>'+['Теорија','Вежбе','Провера','Систематизација','Практична','Блок','Комбиновано'].map(v=>'<option value="'+v+'">'+v+'</option>').join('')+'</select><input id="bulkUnitGroup" placeholder="Нова група (опционо)"><input id="bulkUnitModule" placeholder="Нова област (опционо)"><button class="primary" onclick="applySelectedUnitEdits()">Примени измене</button><button type="button" class="unit-bulk-delete" onclick="hideSelectedUnits()">Уклони из евиденције</button><button class="unit-clear-selection" onclick="clearUnitSelection()">Поништи</button></div>';
  const loadMore=filtered.length>visible.length?'<div class="unit-load-more-wrap"><span>Приказано '+visible.length+' од '+filtered.length+'</span><button class="unit-load-more" onclick="loadMoreSubjectUnits()">Учитај још</button></div>':'<div class="unit-load-more-wrap"><span>Приказано '+filtered.length+' од '+filtered.length+'</span></div>';
- target.innerHTML=filtered.length?groups.map(renderGroup).join('')+loadMore:'<div class="unit-empty">Нема наставних јединица које одговарају изабраном филтеру.</div>';
+ target.innerHTML=filtered.length?groups.map(renderGroup).join(''):(all.length===0&&(notionLessonRows2026_27[s.notionSubject]||[]).length>0?'<div class="unit-empty">Наставне јединице постоје у уграђеним подацима, али су сакривене у евиденцији.<br><button type="button" class="secondary" style="margin-top:12px" onclick="restoreHiddenSubjectUnits()">Врати сакривене наставне јединице</button></div>':'<div class="unit-empty">Нема наставних јединица које одговарају изабраном филтеру.</div>');
  target.onpaste=handleSubjectUnitsPaste;
 }
 
@@ -3577,6 +3594,8 @@ function restorePreviousViewState(){
  }catch(e){}
 }
 window.addEventListener('pagehide',saveCurrentViewState);
+window.addEventListener('pageshow',()=>{if(typeof updatePlannerHistoryButtons==='function')updatePlannerHistoryButtons();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&typeof updatePlannerHistoryButtons==='function')updatePlannerHistoryButtons();});
 
 
 const PLANNER_UNDO_HISTORY_KEY='moj-planer-undo-redo-history-v1';
@@ -3624,7 +3643,17 @@ function plannerHistoryLabel(entry){
  if(names.length===1)return names[0];
  return 'више делова планера';
 }
+function ensurePlannerHistoryButtons(){
+ const host=document.querySelector('.top-actions');if(!host)return;
+ let wrap=host.querySelector('.planner-history-actions');
+ if(!wrap){wrap=document.createElement('div');wrap.className='planner-history-actions';wrap.setAttribute('aria-label','Istorija izmena');host.insertBefore(wrap,host.firstChild);}
+ let undo=document.getElementById('plannerUndoButton');
+ if(!undo){undo=document.createElement('button');undo.type='button';undo.className='planner-history-btn';undo.id='plannerUndoButton';undo.innerHTML='<span aria-hidden="true">↶</span> Undo';undo.onclick=undoPlanner;wrap.appendChild(undo);}
+ let redo=document.getElementById('plannerRedoButton');
+ if(!redo){redo=document.createElement('button');redo.type='button';redo.className='planner-history-btn';redo.id='plannerRedoButton';redo.innerHTML='<span aria-hidden="true">↷</span> Redo';redo.onclick=redoPlanner;wrap.appendChild(redo);}
+}
 function updatePlannerHistoryButtons(){
+ ensurePlannerHistoryButtons();
  const undo=document.getElementById('plannerUndoButton'),redo=document.getElementById('plannerRedoButton');
  if(undo){
   undo.disabled=plannerHistoryBusy||!plannerUndoHistory.undo.length;
