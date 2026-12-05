@@ -2144,8 +2144,8 @@ function changeUnitOrder(id,value){
  const raw=String(value??'').trim();
  const next={...(unitOverrides[id]||{})};
  if(raw==='')next.order='';
- else if(/^\d+$/.test(raw))next.order=Number(raw);
- else return;
+ else if(/^\d+$/.test(raw)&&Number(raw)>=1)next.order=Number(raw);
+ else{alert('Редни број часа мора бити позитиван цео број (1, 2, 3…). Нула и негативни бројеви нису дозвољени.');renderSubjectDetail();return;}
  unitOverrides[id]=next;saveUnitOverrides();curriculumScheduleIndexCache=null;
 }
 function changeUnitType(id,value){
@@ -2242,25 +2242,33 @@ function fillSubjectOrderSeries(){
  const rows=subjectUnits(subject.notionSubject).slice().sort((a,b)=>{
   if(a.date&&b.date&&a.date!==b.date)return a.date.localeCompare(b.date);
   if(a.date&&!b.date)return -1;if(!a.date&&b.date)return 1;
-  return (Number(a.period)||0)-(Number(b.period)||0)||(sourceIndex.get(a.id)||0)-(sourceIndex.get(b.id)||0);
+  const periodDiff=(Number(a.period)||9999)-(Number(b.period)||9999);
+  if(periodDiff)return periodDiff;
+  const ai=sourceIndex.has(a.id)?sourceIndex.get(a.id):Number.MAX_SAFE_INTEGER;
+  const bi=sourceIndex.has(b.id)?sourceIndex.get(b.id):Number.MAX_SAFE_INTEGER;
+  return ai-bi;
  });
  const samples=rows.map((row,index)=>({index,value:unitOverrides[row.id]?.order})).filter(x=>x.value!==undefined&&x.value!==''&&Number.isFinite(Number(x.value)));
- if(samples.length<2){alert('Унеси најмање два почетна редна броја у хронолошком редоследу, па поново притисни „Настави нумерацију“.');return;}
  const seed=samples.slice(0,3).map(x=>Number(x.value));
- const deltas=[];
- if(seed.length>=3){deltas.push(seed[1]-seed[0],seed[2]-seed[1]);}
- else if(seed[1]===seed[0]){deltas.push(0,1);}
- else{deltas.push(seed[1]-seed[0]);}
- const pattern=deltas.length?deltas:[1];
- let current=seed[0];
- const numbers=rows.map((row,index)=>{
-  if(index===0)return current;
-  current+=pattern[(index-1)%pattern.length];
-  return current;
- });
- const sampleDescription=seed.join(', ');
- const patternDescription=pattern.length===2&&pattern[0]===0&&pattern[1]===1?'понављање сваког броја два пута (1, 1, 2, 2, 3, 3…)':pattern.every(x=>x===pattern[0])?'равномерни низ':'понављање уоченог корака';
- if(!confirm('Почетни бројеви: '+sampleDescription+'.\nПрепознат образац: '+patternDescription+'.\n\nПопунићу редне бројеве за свих '+rows.length+' часова хронолошким редом и заменићу постојеће бројеве. Остали подаци остају нетакнути. Наставити?'))return;
+ let numbers=[],patternDescription='';
+ const validSeed=seed.length>=2&&seed.every(x=>Number.isInteger(x)&&x>=1);
+ let pattern=[];
+ if(validSeed){
+  if(seed.length>=3)pattern=[seed[1]-seed[0],seed[2]-seed[1]];
+  else if(seed[1]===seed[0])pattern=[0,1];
+  else pattern=[seed[1]-seed[0]];
+ }
+ const validPattern=validSeed&&pattern.length>0&&pattern.every(x=>Number.isInteger(x)&&x>=0)&&pattern.some(x=>x>0);
+ if(validPattern){
+  let current=seed[0];
+  numbers=rows.map((row,index)=>{if(index===0)return current;current+=pattern[(index-1)%pattern.length];return current;});
+  patternDescription=pattern.length===2&&pattern[0]===0&&pattern[1]===1?'понављање сваког броја два пута (1, 1, 2, 2, 3, 3…)':pattern.every(x=>x===pattern[0])?'равномерни растући низ':'понављање уоченог растућег корака';
+ }else{
+  numbers=rows.map((row,index)=>index+1);
+  patternDescription='почетни бројеви нису исправан растући низ; биће постављена сигурна нумерација 1, 2, 3…';
+ }
+ const sampleDescription=seed.length?seed.join(', '):'нису унети';
+ if(!confirm('Почетни бројеви: '+sampleDescription+'.\nПрепознат образац: '+patternDescription+'.\n\nПопунићу редне бројеве за свих '+rows.length+' часова хронолошким редом и заменићу постојеће бројеве. Сваки број биће позитиван цео број. Остали подаци остају нетакнути. Наставити?'))return;
  rows.forEach((row,index)=>{unitOverrides[row.id]={...(unitOverrides[row.id]||{}),order:numbers[index]};});
  saveUnitOverrides();renderSubjectDetail();
 }
