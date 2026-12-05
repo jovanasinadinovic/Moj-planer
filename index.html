@@ -2025,7 +2025,14 @@ function getCurriculumScheduleIndex(){
      const preferredIndex=baseIndex+offset;
      let occurrenceIndex=preferredIndex;
      const override=unitOverrides[row.id]||{};
-     if(override.dateManuallySet===true&&override.date){
+     // Timetable-generated lesson rows already carry the exact Dashboard occurrence.
+     // Resolve by assignment ID + date, never by their position in a regenerated list.
+     if(row.source==='regular-timetable'&&row.assignmentId){
+      const exactDate=override.dateManuallySet===true&&override.date?override.date:row.date;
+      occurrenceIndex=occurrences.findIndex((item,index)=>
+       item.assignmentId===row.assignmentId&&item.date===exactDate&&!claimedOccurrenceIndexes.has(index)
+      );
+     }else if(override.dateManuallySet===true&&override.date){
       const matchingIndexes=[];
       occurrences.forEach((item,index)=>{if(item.date===override.date&&!claimedOccurrenceIndexes.has(index))matchingIndexes.push(index);});
       if(matchingIndexes.length){
@@ -2609,7 +2616,7 @@ function rebuildSubjectUnitsFromRegularTimetable(){
    if(!subject)continue;
    const cardType=getCurriculumCardType(card);
    const type=cardType==='theory'?'Предавање':cardType==='practice'?'Вежбе':(String(card.groupName||'').trim()?'Вежбе':'Предавање');
-   matches.push({subjectKey:subject.notionSubject,date:dateKey,type,group:card.groupName||'Цело одељење',period:Number(period.id.slice(1))||9999,start:period.start,assignmentId:assignment.id});
+   matches.push({subjectKey:subject.notionSubject,date:dateKey,type,group:card.groupName||'Цело одељење',period:Number(period.id.slice(1))||9999,periodId:period.id,start:period.start,assignmentId:assignment.id});
   }
  }
  if(!matches.length){
@@ -2634,7 +2641,7 @@ function rebuildSubjectUnitsFromRegularTimetable(){
   if(!Array.isArray(extraSubjectUnits[item.subjectKey]))extraSubjectUnits[item.subjectKey]=[];
   extraSubjectUnits[item.subjectKey].push({
    id,order:'',date:item.date,title:'',type:item.type,group:item.group,
-   status:'Планирано',module:'',notes:'',period:item.period,
+   status:'Планирано',module:'',notes:'',period:item.period,periodId:item.periodId,
    source:'regular-timetable',assignmentId:item.assignmentId
   });
  }
@@ -2857,11 +2864,11 @@ function movePeriod(n){if(view==='month')activeDate=new Date(activeDate.getFullY
 function today(){let now=new Date();if(key(now)<schoolYear.start||key(now)>schoolYear.end)now=parse(schoolYear.start);activeDate=now;render()}
 function dayLessons(d){return lessons.filter(x=>x.date===key(d)).sort((a,b)=>a.start.localeCompare(b.start));}
 function timetableOccurrencesForDay(d){
- const dateKey=typeof d==='string'?d:key(d),day=typeof d==='string'?parse(d):d;
- if(day.getDay()===0||day.getDay()===6)return [];
+ const dateKey=typeof d==='string'?d:key(d);
  if(schoolDayInfo(dateKey).type!=='working')return [];
  const regime=getScheduleRegime(dateKey);if(!regime)return [];
  const weekday=getEffectiveTimetableWeekday(dateKey);
+ if(weekday<0||weekday>4)return [];
  return weeklyAssignments.filter(a=>a.parity===regime.parity&&a.day===weekday).map(a=>{
   const c=getClassCard(a.classId),p=timetablePeriods.find(x=>x.id===a.periodId);if(!c||!p||isClassOnBlockDate(dateKey,c.group,c.groupName))return null;
   const curriculumUnits=getCurriculumUnitsForOccurrence(a.id,dateKey,a.periodId);
