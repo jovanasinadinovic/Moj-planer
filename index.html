@@ -3785,7 +3785,10 @@ function renderAnnualMonth(entry){
   });
   total+=visible.length;
   if(visible.length)lessonDays++;
-  const blocks=inSchoolYear?blockPeriodsForDate(dateKey):[];
+  const selectedSubject=annualSubjectFilter==='all'?null:notionSubjects2026_27.find(subject=>subject.id===annualSubjectFilter);
+  const blocks=inSchoolYear?blockPeriodsForDate(dateKey).filter(block=>
+   !selectedSubject||curriculumClassKey(block.className)===curriculumClassKey(selectedSubject.className)
+  ):[];
   const info=schoolDayInfo(day);
   const isToday=dateKey===key(new Date());
   const dayClass=[
