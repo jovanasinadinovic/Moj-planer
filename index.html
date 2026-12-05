@@ -1879,7 +1879,13 @@ function getCurriculumScheduleIndex(){
   if(!subject)continue;
   // Include rows added directly in the subject register as well as the original
   // curriculum rows, so the 68th Statika II-3 lesson can use the same timetable.
-  const rows=[...(notionLessonRows2026_27[subjectName]||[]),...(extraSubjectUnits[subjectName]||[])].map(row=>mergedUnit(row));
+  // Keep timetable matching tied to the original calendar-row sequence.
+  // The editable register number is presentation data and must never move a lesson date.
+  const sourceRows=[...(notionLessonRows2026_27[subjectName]||[]),...(extraSubjectUnits[subjectName]||[])];
+  const rows=sourceRows.map((row,index)=>{
+   const baseOrder=Number(row.order);
+   return {...mergedUnit(row),_scheduleSequence:Number.isInteger(baseOrder)&&baseOrder>0?baseOrder:index+1,_scheduleSourceIndex:index};
+  });
   const allCards=scheduleClasses.filter(card=>
    curriculumClassKey(card.group)===curriculumClassKey(subject.className)&&
    curriculumSubjectKey(card.subject)===curriculumSubjectKey(subject.name)
@@ -1955,12 +1961,13 @@ function getCurriculumScheduleIndex(){
     // e.g. theory has no row 16 when practice has the III-module systematization.
     // Assign a continuous occurrence index within each group + lesson-type track.
     const orderedTrackRows=[...track.rows].sort((a,b)=>
-     (Number(a.order)||0)-(Number(b.order)||0)||
+     (Number(a._scheduleSequence)||Number.MAX_SAFE_INTEGER)-(Number(b._scheduleSequence)||Number.MAX_SAFE_INTEGER)||
+     (Number(a._scheduleSourceIndex)||0)-(Number(b._scheduleSourceIndex)||0)||
      String(a.id).localeCompare(String(b.id))
     );
     for(let trackRowIndex=0;trackRowIndex<orderedTrackRows.length;trackRowIndex++){
      const row=orderedTrackRows[trackRowIndex];
-     const ordinal=Number(row.order);
+     const ordinal=Number(row._scheduleSequence);
      if(!Number.isInteger(ordinal)||ordinal<1)continue;
      const baseIndex=trackRowIndex;
      const offset=Number(unitOverrides[row.id]?.scheduleOccurrenceOffset||0);
