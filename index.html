@@ -770,6 +770,14 @@ button.schedule-event.schedule-event.meeting-entry small{
 .unit-table .unit-title-cell b,
 .unit-table .unit-title-inline,
 .unit-table .unit-row-title b{line-height:1.45}
+
+/* Global Undo / Redo controls */
+.planner-history-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.planner-history-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:0 9px;border:1px solid #e1e7ed;border-radius:8px;background:#fff;color:#607184;font:700 10px Manrope,sans-serif;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.planner-history-btn span{font:400 17px/1 'DM Sans',sans-serif}
+.planner-history-btn:not(:disabled):hover{background:#f1f5f9;border-color:#c8d5e2;color:#405f81}
+.planner-history-btn:disabled{opacity:.4;cursor:not-allowed;background:#f8f9fa}
+@media(max-width:720px){.planner-history-btn{min-height:34px;padding:0 7px;font-size:9px}.planner-history-actions{gap:4px}}
 </style>
 </head>
 <body>
@@ -781,7 +789,7 @@ button.schedule-event.schedule-event.meeting-entry small{
  <div class="side-bottom"><div class="help"><div class="help-icon">?</div><div><strong>Potrebna ti je pomoć?</strong><small>Vodič za korišćenje planera</small></div><span>›</span></div><div class="profile"><div class="avatar">N</div><div class="profile-text"><strong>Moj nalog</strong><small>Lični planer</small></div><span>···</span></div></div>
 </aside><button class="scrim" id="scrim" onclick="toggleMenu(false)"></button>
 <main class="main">
- <header class="topbar"><div style="display:flex;align-items:center"><button class="icon-btn mobile-menu" onclick="toggleMenu(true)">☰</button><div class="crumb">Radni prostor　/　<b id="crumb">Dashboard</b></div></div><div class="top-actions"><button class="icon-btn" onclick="toggleSearch()" title="Pretraga">⌕</button></div></header>
+ <header class="topbar"><div style="display:flex;align-items:center"><button class="icon-btn mobile-menu" onclick="toggleMenu(true)">☰</button><div class="crumb">Radni prostor　/　<b id="crumb">Dashboard</b></div></div><div class="top-actions"><div class="planner-history-actions" aria-label="Istorija izmena"><button type="button" class="planner-history-btn" id="plannerUndoButton" onclick="undoPlanner()" disabled title="Poništi poslednju izmenu · Ctrl+Z"><span aria-hidden="true">↶</span> Undo</button><button type="button" class="planner-history-btn" id="plannerRedoButton" onclick="redoPlanner()" disabled title="Ponovi vraćenu izmenu · Ctrl+Y"><span aria-hidden="true">↷</span> Redo</button></div><button class="icon-btn" onclick="toggleSearch()" title="Pretraga">⌕</button></div></header>
  <div id="mainContent"></div>
  <footer class="app-footer"><span>MOJ PLANER · PROTOTIP 0.8</span><span><i class="save-dot"></i> Izmene se automatski čuvaju na ovom uređaju · napravi rezervnu kopiju za prenos</span></footer>
 </main>
@@ -801,7 +809,7 @@ const timetablePeriods=[
 const PLANER_STORAGE_KEYS=[
  'moj-planer-school-years','moj-planer-active-year','moj-planer-schedule-regimes',
  'moj-planer-timetables','moj-planer-classes','moj-planer-class-cards',
- 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-extra-subject-units','moj-planer-block-periods','moj-planer-school-day-status-overrides','moj-planer-schedule-day-overrides'
+ 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries','moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-extra-subject-units','moj-planer-block-periods','moj-planer-school-day-status-overrides','moj-planer-schedule-day-overrides','moj-planer-duties','moj-planer-unit-sort-preferences'
 ];
 const EMBEDDED_PLANER_DATA=window.__MOJ_PLANER_EMBEDDED__||null;
 if(EMBEDDED_PLANER_DATA&&EMBEDDED_PLANER_DATA.storage&&EMBEDDED_PLANER_DATA.exportId){
@@ -3570,7 +3578,189 @@ function restorePreviousViewState(){
 }
 window.addEventListener('pagehide',saveCurrentViewState);
 
-document.getElementById('sidebarYearLabel').textContent=schoolYear.label;saveSchoolYears();saveScheduleRegimes();restorePreviousViewState();navRender();render();
+
+const PLANNER_UNDO_HISTORY_KEY='moj-planer-undo-redo-history-v1';
+const PLANNER_UNDO_MAX_ENTRIES=30;
+const PLANNER_UNDO_MAX_CHARS=1200000;
+const PLANNER_UNDO_KEYS=new Set([
+ 'moj-planer-school-years','moj-planer-active-year','moj-planer-schedule-regimes',
+ 'moj-planer-timetables','moj-planer-classes','moj-planer-class-cards',
+ 'moj-planer-weekly-assignments','moj-planer-proto-lessons','moj-planer-calendar-entries',
+ 'moj-planer-unit-overrides','moj-planer-unit-sections','moj-planer-extra-subject-units',
+ 'moj-planer-block-periods','moj-planer-school-day-status-overrides','moj-planer-schedule-day-overrides',
+ 'moj-planer-duties','moj-planer-unit-sort-preferences'
+]);
+const PLANNER_UNDO_LABELS={
+ 'moj-planer-school-years':'школске године',
+ 'moj-planer-active-year':'активне школске године',
+ 'moj-planer-schedule-regimes':'режима распореда',
+ 'moj-planer-timetables':'распореда',
+ 'moj-planer-classes':'одељења',
+ 'moj-planer-class-cards':'картица часова',
+ 'moj-planer-weekly-assignments':'недељног распореда',
+ 'moj-planer-proto-lessons':'часова на Dashboard-у',
+ 'moj-planer-calendar-entries':'календарских обавеза',
+ 'moj-planer-unit-overrides':'наставних јединица',
+ 'moj-planer-unit-sections':'приказа наставних јединица',
+ 'moj-planer-extra-subject-units':'додатних наставних јединица',
+ 'moj-planer-block-periods':'блок-наставе',
+ 'moj-planer-school-day-status-overrides':'статуса наставних дана',
+ 'moj-planer-schedule-day-overrides':'измена дана у распореду',
+ 'moj-planer-duties':'дежурстава',
+ 'moj-planer-unit-sort-preferences':'сортирања наставних јединица'
+};
+let plannerUndoHistory={undo:[],redo:[]};
+try{
+ const saved=JSON.parse(localStorage.getItem(PLANNER_UNDO_HISTORY_KEY)||'null');
+ if(saved&&Array.isArray(saved.undo)&&Array.isArray(saved.redo))
+  plannerUndoHistory={undo:saved.undo,redo:saved.redo};
+}catch{}
+let plannerHistoryApplying=false,plannerHistoryBusy=false,plannerHistoryFlushQueued=false;
+let plannerPendingHistoryChanges=new Map();
+let plannerHistoryNativeSet=null,plannerHistoryNativeRemove=null,plannerHistoryNativeGet=null;
+function plannerHistoryLabel(entry){
+ const names=[...new Set((entry?.changes||[]).map(change=>PLANNER_UNDO_LABELS[change.key]||'података'))];
+ if(!names.length)return 'измене';
+ if(names.length===1)return names[0];
+ return 'више делова планера';
+}
+function updatePlannerHistoryButtons(){
+ const undo=document.getElementById('plannerUndoButton'),redo=document.getElementById('plannerRedoButton');
+ if(undo){
+  undo.disabled=plannerHistoryBusy||!plannerUndoHistory.undo.length;
+  const last=plannerUndoHistory.undo[plannerUndoHistory.undo.length-1];
+  undo.title=last?'Поништи: '+plannerHistoryLabel(last)+' · Ctrl+Z':'Нема измена за поништавање · Ctrl+Z';
+  undo.setAttribute('aria-label',undo.title);
+ }
+ if(redo){
+  redo.disabled=plannerHistoryBusy||!plannerUndoHistory.redo.length;
+  const last=plannerUndoHistory.redo[plannerUndoHistory.redo.length-1];
+  redo.title=last?'Понови: '+plannerHistoryLabel(last)+' · Ctrl+Y':'Нема измена за понављање · Ctrl+Y';
+  redo.setAttribute('aria-label',redo.title);
+ }
+}
+function persistPlannerUndoHistory(){
+ let raw=JSON.stringify(plannerUndoHistory);
+ while(raw.length>PLANNER_UNDO_MAX_CHARS&&plannerUndoHistory.undo.length>1){
+  plannerUndoHistory.undo.shift();
+  raw=JSON.stringify(plannerUndoHistory);
+ }
+ try{
+  plannerHistoryNativeSet.call(localStorage,PLANNER_UNDO_HISTORY_KEY,raw);
+ }catch(error){
+  // Keep the newest useful operation even if a large snapshot approaches storage quota.
+  while(plannerUndoHistory.undo.length>1){
+   plannerUndoHistory.undo.shift();
+   raw=JSON.stringify(plannerUndoHistory);
+   try{plannerHistoryNativeSet.call(localStorage,PLANNER_UNDO_HISTORY_KEY,raw);return;}catch(e){}
+  }
+  console.warn('Undo history could not be fully persisted:',error);
+ }
+}
+function queuePlannerHistoryChange(key,before,after){
+ if(plannerHistoryApplying||!PLANNER_UNDO_KEYS.has(key)||before===after)return;
+ const existing=plannerPendingHistoryChanges.get(key);
+ if(existing)existing.after=after;
+ else plannerPendingHistoryChanges.set(key,{key,before,after});
+ const pending=plannerPendingHistoryChanges.get(key);
+ if(pending.before===pending.after)plannerPendingHistoryChanges.delete(key);
+ if(!plannerHistoryFlushQueued){
+  plannerHistoryFlushQueued=true;
+  Promise.resolve().then(flushPlannerHistoryChanges);
+ }
+}
+function flushPlannerHistoryChanges(){
+ plannerHistoryFlushQueued=false;
+ const changes=[...plannerPendingHistoryChanges.values()].filter(item=>item.before!==item.after);
+ plannerPendingHistoryChanges=new Map();
+ if(!changes.length||plannerHistoryApplying)return;
+ plannerUndoHistory.undo.push({id:Date.now(),time:new Date().toISOString(),changes});
+ if(plannerUndoHistory.undo.length>PLANNER_UNDO_MAX_ENTRIES)
+  plannerUndoHistory.undo.splice(0,plannerUndoHistory.undo.length-PLANNER_UNDO_MAX_ENTRIES);
+ plannerUndoHistory.redo=[];
+ persistPlannerUndoHistory();
+ updatePlannerHistoryButtons();
+}
+function installPlannerUndoRedo(){
+ if(plannerHistoryNativeSet)return;
+ plannerHistoryNativeSet=Storage.prototype.setItem;
+ plannerHistoryNativeRemove=Storage.prototype.removeItem;
+ plannerHistoryNativeGet=Storage.prototype.getItem;
+ const nativeClear=Storage.prototype.clear;
+ Storage.prototype.setItem=function(key,value){
+  const isLocal=this===window.localStorage,k=String(key);
+  const track=isLocal&&!plannerHistoryApplying&&PLANNER_UNDO_KEYS.has(k);
+  const before=track?plannerHistoryNativeGet.call(this,k):null;
+  plannerHistoryNativeSet.call(this,key,value);
+  if(track)queuePlannerHistoryChange(k,before,plannerHistoryNativeGet.call(this,k));
+ };
+ Storage.prototype.removeItem=function(key){
+  const isLocal=this===window.localStorage,k=String(key);
+  const track=isLocal&&!plannerHistoryApplying&&PLANNER_UNDO_KEYS.has(k);
+  const before=track?plannerHistoryNativeGet.call(this,k):null;
+  plannerHistoryNativeRemove.call(this,key);
+  if(track)queuePlannerHistoryChange(k,before,null);
+ };
+ Storage.prototype.clear=function(){
+  const isLocal=this===window.localStorage;
+  const before={};
+  if(isLocal&&!plannerHistoryApplying)
+   PLANNER_UNDO_KEYS.forEach(k=>before[k]=plannerHistoryNativeGet.call(this,k));
+  nativeClear.call(this);
+  if(isLocal&&!plannerHistoryApplying)
+   Object.entries(before).forEach(([k,v])=>queuePlannerHistoryChange(k,v,null));
+ };
+ updatePlannerHistoryButtons();
+}
+function applyPlannerHistory(direction){
+ if(plannerHistoryBusy)return;
+ const undoing=direction==='undo';
+ const source=undoing?plannerUndoHistory.undo:plannerUndoHistory.redo;
+ const destination=undoing?plannerUndoHistory.redo:plannerUndoHistory.undo;
+ const entry=source[source.length-1];
+ if(!entry)return;
+ plannerHistoryBusy=true;updatePlannerHistoryButtons();
+ try{
+  plannerHistoryApplying=true;
+  const changes=undoing?[...entry.changes].reverse():entry.changes;
+  changes.forEach(change=>{
+   const value=undoing?change.before:change.after;
+   if(value===null)window.localStorage.removeItem(change.key);
+   else window.localStorage.setItem(change.key,value);
+  });
+  plannerHistoryApplying=false;
+  source.pop();destination.push(entry);
+  if(destination.length>PLANNER_UNDO_MAX_ENTRIES)
+   destination.splice(0,destination.length-PLANNER_UNDO_MAX_ENTRIES);
+  persistPlannerUndoHistory();
+  try{saveCurrentViewState();}catch(e){}
+  updatePlannerHistoryButtons();
+  // Give optional cloud sync time to upload the restored state before reloading.
+  const delay=localStorage.getItem('moj-planer-cloud-sync-enabled')==='yes'?1800:90;
+  setTimeout(()=>location.reload(),delay);
+ }catch(error){
+  plannerHistoryApplying=false;
+  plannerHistoryBusy=false;
+  updatePlannerHistoryButtons();
+  alert('Измена није могла да се врати: '+(error&&error.message?error.message:'непозната грешка'));
+ }
+}
+function undoPlanner(){applyPlannerHistory('undo');}
+function redoPlanner(){applyPlannerHistory('redo');}
+window.addEventListener('keydown',event=>{
+ if(!(event.ctrlKey||event.metaKey))return;
+ const key=String(event.key||'').toLowerCase();
+ if(key!=='z'&&key!=='y')return;
+ const target=event.target;
+ if(target&&target.closest&&target.closest('input,textarea,select,[contenteditable="true"]'))return;
+ if(key==='z'&&event.shiftKey||key==='y'){
+  if(plannerUndoHistory.redo.length){event.preventDefault();redoPlanner();}
+ }else if(plannerUndoHistory.undo.length){
+  event.preventDefault();undoPlanner();
+ }
+});
+
+document.getElementById('sidebarYearLabel').textContent=schoolYear.label;saveSchoolYears();saveScheduleRegimes();restorePreviousViewState();navRender();render();installPlannerUndoRedo();
 </script>
 </body>
 </html>
