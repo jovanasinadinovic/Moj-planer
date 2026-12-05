@@ -2455,8 +2455,8 @@ function importSubjectUnits(event){
  reader.onload=()=>{
   try{
    const imported=parseSubjectUnitsCsv(reader.result);
-   const allowedTypes=['predavanje','vezbe','vezba','provera','sistematizacija'];
-   imported.forEach(item=>{if(item.type){const normalized=String(item.type).trim().toLocaleLowerCase('sr-RS').normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(!allowedTypes.includes(normalized))throw new Error('Непознат тип часа у реду '+item.line+': „'+item.type+'“. Дозвољено: Предавање, Вежбе, Провера, Систематизација.');}});
+   const importedTypeMap={'predavanje':'Предавање','предавање':'Предавање','obrada':'Предавање','обрада':'Предавање','vezbe':'Вежбе','вежбе':'Вежбе','vezba':'Вежбе','вежба':'Вежбе','provera':'Провера','провера':'Провера','sistematizacija':'Систематизација','систематизација':'Систематизација'};
+   imported.forEach(item=>{if(item.type&&!importedTypeMap[String(item.type).trim().toLocaleLowerCase('sr-RS')])throw new Error('Непознат тип часа у реду '+item.line+': „'+item.type+'“. Дозвољено: Обрада/Предавање, Вежбе, Провера, Систематизација.');});
    const rows=subjectUnits(subject.notionSubject).map((row,index)=>({...row,__index:index}));
    rows.sort((a,b)=>{
     const da=String(a.date||'9999-99-99'),db=String(b.date||'9999-99-99');
@@ -2475,7 +2475,7 @@ function importSubjectUnits(event){
    imported.forEach((item,i)=>{
     const id=rows[i].id,prior=unitOverrides[id]||{},next={...prior,title:item.title};
     if(item.module)next.module=item.module;
-    if(item.type){const raw=item.type.trim().toLocaleLowerCase('sr-RS');const types={'predavanje':'Предавање','vezbe':'Вежбе','vezba':'Вежбе','provera':'Провера','sistematizacija':'Систематизација'};const normalized=raw.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');const mapped=types[normalized];if(!mapped)throw new Error('Непознат тип часа у реду '+(item.line)+': „'+item.type+'“. Дозвољено: Предавање, Вежбе, Провера, Систематизација.');next.type=mapped;}
+    if(item.type)next.type=importedTypeMap[String(item.type).trim().toLocaleLowerCase('sr-RS')];
     unitOverrides[id]=next;
    });
    saveUnitOverrides();curriculumScheduleIndexCache=null;
