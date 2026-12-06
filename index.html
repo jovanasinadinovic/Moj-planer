@@ -2253,7 +2253,7 @@ function getCurriculumScheduleIndex(){
 // Add every missing regular Dashboard date slot to every scheduled subject.
 // Existing lesson titles, statuses, types and dates are kept; only absent calendar
 // slots receive a new blank row for the teacher to fill in.
-const DASHBOARD_DATE_SLOTS_SYNC_VERSION='dashboard-date-slots-all-subjects-v4';
+const DASHBOARD_DATE_SLOTS_SYNC_VERSION='dashboard-date-slots-all-subjects-v5';
 function syncMissingDashboardDateSlotsForAllSubjects(){
  if(localStorage.getItem(DASHBOARD_DATE_SLOTS_SYNC_VERSION)==='yes')return;
  if(!weeklyAssignments.length||!scheduleClasses.length)return;
@@ -2296,9 +2296,6 @@ function syncMissingDashboardDateSlotsForAllSubjects(){
  const countsBySubject={},warnings=[];
  const duplicateAssignmentsRemoved=weeklyAssignments.length-getUniqueWeeklyAssignments().length;
  for(const subject of notionSubjects2026_27){
-  // These two registers were confirmed complete; leave them untouched.
-  if(subject.id==='osnove-1-7'||subject.id==='kultura-2-7')continue;
-
   const slots=getDashboardOccurrencesForSubject(subject);
   const existing=[
    ...(notionLessonRows2026_27[subject.notionSubject]||[]),
@@ -2307,38 +2304,10 @@ function syncMissingDashboardDateSlotsForAllSubjects(){
    unitOverrides[row.id]?.hiddenFromSubjectList!==true&&
    !String(row.title||'').trim().startsWith('🟥 Блок')
   );
-  const rowCount=existing.length;
-  const mappedExisting=existing.filter(row=>
-   !!currentIndex.byLessonId[row.id]||
-   (row.assignmentId&&represented.has(row.assignmentId+'|'+row.date+'|'+row.periodId))
-  ).length;
-  const maximumAllowed=Number(subject.hours||0)+8;
-
-  // The teacher confirmed that the legitimate initial surplus is at most eight
-  // periods. Larger differences are treated as a timetable mismatch, never imported.
-  if(slots.length>maximumAllowed){
-   warnings.push(subject.className+' · '+subject.name+
-    ': Dashboard има '+slots.length+' термина, фонд је '+subject.hours+
-    ' (разлика '+(slots.length-subject.hours)+'). Ништа додатно није увезено.');
-   continue;
-  }
-  if(rowCount>slots.length){
-   warnings.push(subject.className+' · '+subject.name+
-    ': евиденција има '+rowCount+' редова, а Dashboard '+slots.length+
-    ' јединствених термина. Нисам брисала постојеће редове.');
-   continue;
-  }
-  if(mappedExisting<rowCount){
-   warnings.push(subject.className+' · '+subject.name+
-    ': повезано је '+mappedExisting+' од '+rowCount+
-    ' постојећих редова. Нови редови нису додати док се ова веза не провери.');
-   continue;
-  }
-
-  let remaining=slots.length-rowCount;
-  if(remaining<=0)continue;
+  // Dashboard is authoritative: preserve every existing lesson row and add
+  // a blank dated row for each occurrence not already represented. Do not stop
+  // because the old register count, lesson mapping, or planned fund differs.
   for(const slot of slots){
-   if(remaining<=0)break;
    if(represented.has(slot.key))continue;
    const subjectKey=subject.notionSubject;
    if(!Array.isArray(extraSubjectUnits[subjectKey]))extraSubjectUnits[subjectKey]=[];
@@ -2353,11 +2322,6 @@ function syncMissingDashboardDateSlotsForAllSubjects(){
    });
    represented.add(slot.key);
    countsBySubject[subjectKey]=(countsBySubject[subjectKey]||0)+1;
-   remaining--;
-  }
-  if(remaining>0){
-   warnings.push(subject.className+' · '+subject.name+
-    ': није могуће повезати '+remaining+' термина без ризика од дуплирања.');
   }
  }
  const addedTotal=Object.values(countsBySubject).reduce((sum,n)=>sum+n,0);
