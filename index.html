@@ -2391,6 +2391,7 @@ function subjectUnits(subject){
   if(mode!=='theory'&&mode!=='practice')return;
   rowTrack.set(row.id,{mode});
   const date=mapping?.date||row.date||'';
+  if(!date)return;
   const periodId=mapping?.periodId||row.periodId||'';
   const start=mapping?.start||'';
   const group=curriculumGroupKey(row.group)||'all';
@@ -2423,7 +2424,7 @@ function subjectUnits(subject){
   const track=rowTrack.get(row.id),override=unitOverrides[row.id]||{};
   const autoType=track?.mode==='theory'?'Предавање':track?.mode==='practice'?'Вежбе':'';
   return {...row,autoOrder:autoNumbers[row.id]??'',autoType,
-   displayOrder:autoNumbers[row.id]??row.order??'',
+   displayOrder:autoNumbers[row.id]??'',
    displayType:Object.prototype.hasOwnProperty.call(override,'type')?override.type:(autoType||row.type||'')
   };
  });
