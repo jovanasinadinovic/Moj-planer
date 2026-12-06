@@ -2111,8 +2111,8 @@ function getCurriculumScheduleIndex(){
   // curriculum rows, so the 68th Statika II-3 lesson can use the same timetable.
   // Keep timetable matching tied to the original calendar-row sequence.
   // The editable register number is presentation data and must never move a lesson date.
-  const baseRows=(notionLessonRows2026_27[subjectName]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true);
-  const addedRows=(extraSubjectUnits[subjectName]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true);
+  const baseRows=(notionLessonRows2026_27[subjectName]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true&&!String(mergedUnit(row).title||row.title||'').trim().startsWith('🟥 Блок'));
+  const addedRows=(extraSubjectUnits[subjectName]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true&&!String(mergedUnit(row).title||row.title||'').trim().startsWith('🟥 Блок'));
   // A full rebuild replaces archived base rows with generated timetable rows.
   // A supplemental dashboard-date sync keeps visible base lesson titles and adds
   // only the calendar slots that were missing from those existing lesson rows.
@@ -2346,14 +2346,14 @@ function getCurriculumDateForLesson(id){
  return getCurriculumScheduleIndex().byLessonId[id]?.date||"";
 }
 function subjectUnits(subject){
- const base=(notionLessonRows2026_27[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true).map(row=>{
+ const base=(notionLessonRows2026_27[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true&&!String(mergedUnit(row).title||row.title||'').trim().startsWith('🟥 Блок')).map(row=>{
   const data=mergedUnit(row),override=unitOverrides[row.id]||{},mapping=getCurriculumScheduleIndex().byLessonId[row.id];
   const manualDateIsWorking=override.dateManuallySet===true&&override.date&&schoolDayInfo(override.date).type==='working';
   // Dashboard timetable occurrences are authoritative. Curriculum CSV dates are only a fallback.
   const date=mapping?.date||(manualDateIsWorking?override.date:(row.date||''));
   return {...data,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
- const added=(extraSubjectUnits[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true).map(row=>{
+ const added=(extraSubjectUnits[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true&&!String(mergedUnit(row).title||row.title||'').trim().startsWith('🟥 Блок')).map(row=>{
   const override=unitOverrides[row.id]||{},mapping=getCurriculumScheduleIndex().byLessonId[row.id];
   const manualDateIsWorking=override.dateManuallySet===true&&override.date&&schoolDayInfo(override.date).type==='working';
   // Use the same Dashboard-first rule for imported/additional lesson rows.
