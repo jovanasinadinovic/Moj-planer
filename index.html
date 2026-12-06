@@ -2381,26 +2381,35 @@ function subjectUnits(subject){
   saveUnitOverrides();
   localStorage.setItem(AUTO_LESSON_NUMBERING_RESET,'yes');
  }
- // Calculate separate chronological sequences for lectures and exercises from
- // actual Dashboard occurrences. Within a date, parallel groups are aligned by
- // their first, second, ... lesson of that type, even if their period IDs differ.
- const tracks={theory:new Map(),practice:new Map()};
+ // Keep the original lesson type for display and numbering.
+ // Timetable track (theory/practice) controls date matching only; tests and
+ // systematization must not be relabelled or counted as exercises.
+ const tracks={theory:new Map(),practice:new Map(),test:new Map(),revision:new Map()};
  const rowTrack=new Map();
  rows.forEach(row=>{
   const mapping=getCurriculumScheduleIndex().byLessonId[row.id];
+  const override=unitOverrides[row.id]||{};
   const assignmentId=mapping?.assignmentId||row.assignmentId;
   const assignment=assignmentId?weeklyAssignments.find(item=>item.id===assignmentId):null;
   const card=assignment?getClassCard(assignment.classId):null;
   const mode=card?getCurriculumCardType(card):curriculumRowType(row);
   if(mode!=='theory'&&mode!=='practice')return;
-  rowTrack.set(row.id,{mode});
+  const sourceType=Object.prototype.hasOwnProperty.call(override,'type')?override.type:row.type;
+  const normalizedType=curriculumNormalize(sourceType);
+  let numberMode='';
+  if(normalizedType.includes('provera'))numberMode='test';
+  else if(normalizedType.includes('sistematizacija'))numberMode='revision';
+  else if(normalizedType.includes('teorija')||normalizedType.includes('predavanje'))numberMode='theory';
+  else if(normalizedType.includes('vezbe')||normalizedType.includes('prakticna'))numberMode='practice';
+  else numberMode=mode;
+  rowTrack.set(row.id,{mode,numberMode});
   const date=mapping?.date||row.date||'';
   if(!date)return;
   const periodId=mapping?.periodId||row.periodId||'';
   const start=mapping?.start||'';
   const group=curriculumGroupKey(row.group)||'all';
-  const slotKey=date?(group+'|'+(periodId||start||'same-day')):('unmapped|'+row.id);
-  const track=tracks[mode];
+  const slotKey=group+'|'+(periodId||start||'same-day');
+  const track=tracks[numberMode];
   if(!track.has(date))track.set(date,new Map());
   const groups=track.get(date);
   if(!groups.has(group))groups.set(group,new Map());
@@ -2428,9 +2437,12 @@ function subjectUnits(subject){
   const track=rowTrack.get(row.id),override=unitOverrides[row.id]||{};
   const autoType=track?.mode==='theory'?'Предавање':track?.mode==='practice'?'Вежбе':'';
   const status=override.statusManuallySet===true?(override.status||''):(row.date&&row.date<todayDate?'Одржано':'Планирано');
+  const displayType=Object.prototype.hasOwnProperty.call(override,'type')
+   ?override.type
+   :(row.type==='Теорија'?'Предавање':(row.type||autoType||''));
   return {...row,status,autoOrder:autoNumbers[row.id]??'',autoType,
    displayOrder:autoNumbers[row.id]??'',
-   displayType:Object.prototype.hasOwnProperty.call(override,'type')?override.type:(autoType||row.type||'')
+   displayType
   };
  });
 }
