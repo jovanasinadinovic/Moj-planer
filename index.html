@@ -857,8 +857,8 @@ button.schedule-event.schedule-event.meeting-entry small{
   .content{overflow:visible!important}
   .subject-units-panel{max-width:100%;width:100%;padding:10px!important}
   .unit-status-section{max-width:100%;min-width:0}
-  .unit-table-scroll{display:block;width:100%;max-width:100%;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
-  .unit-table{min-width:760px}
+  .unit-table-scroll{display:block;width:100%;max-width:100%;overflow-x:scroll!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain;scrollbar-width:thin}
+  .unit-table{min-width:760px;touch-action:pan-x pan-y}
 }
 
 </style>
@@ -993,7 +993,31 @@ function openBlockDate(dateKey){
 let activeDrag=null;
 let classCatalog=['II-7','I-3','I-2'];
 try{classCatalog=JSON.parse(localStorage.getItem('moj-planer-classes')||'null')||classCatalog}catch{}
-function saveSchoolYears(){localStorage.setItem('moj-planer-school-years',JSON.stringify(schoolYears));localStorage.setItem('moj-planer-active-year',schoolYear.label);document.getElementById('sidebarYearLabel').textContent=schoolYear.label;}
+function saveSchoolYears(){localStorage.setItem('moj-planer-school-years',JSON.stringify(schoolYears));localStorage.setItem('moj-planer-active-year',schoolYear.label);// Mobile: allow horizontal scrolling of the lesson register when a swipe starts anywhere in the table.
+let unitTableTouchGesture=null;
+document.addEventListener('touchstart',event=>{
+ const scroller=event.target.closest?.('.unit-table-scroll');
+ if(!scroller||event.touches.length!==1){unitTableTouchGesture=null;return;}
+ const touch=event.touches[0];
+ unitTableTouchGesture={scroller,startX:touch.clientX,startY:touch.clientY,startScrollLeft:scroller.scrollLeft,axis:null};
+},{passive:true});
+document.addEventListener('touchmove',event=>{
+ const gesture=unitTableTouchGesture;
+ if(!gesture||event.touches.length!==1)return;
+ const touch=event.touches[0],dx=touch.clientX-gesture.startX,dy=touch.clientY-gesture.startY;
+ if(!gesture.axis){
+  if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.15)gesture.axis='x';
+  else if(Math.abs(dy)>8&&Math.abs(dy)>Math.abs(dx)*1.15)gesture.axis='y';
+ }
+ if(gesture.axis==='x'){
+  event.preventDefault();
+  gesture.scroller.scrollLeft=gesture.startScrollLeft-dx;
+ }
+},{passive:false});
+document.addEventListener('touchend',()=>{unitTableTouchGesture=null;},{passive:true});
+document.addEventListener('touchcancel',()=>{unitTableTouchGesture=null;},{passive:true});
+
+document.getElementById('sidebarYearLabel').textContent=schoolYear.label;}
 function saveTimetable(){timetableStore[schoolYear.label]=timetableRows;localStorage.setItem('moj-planer-timetables',JSON.stringify(timetableStore));localStorage.setItem('moj-planer-classes',JSON.stringify(classCatalog));}
 function saveScheduleBuilder(){scheduleClassesStore[schoolYear.label]=scheduleClasses;weeklyAssignmentsStore[schoolYear.label]=weeklyAssignments;curriculumScheduleIndexCache=null;localStorage.setItem('moj-planer-class-cards',JSON.stringify(scheduleClassesStore));localStorage.setItem('moj-planer-weekly-assignments',JSON.stringify(weeklyAssignmentsStore));}
 function yearDateRange(y){const a=parse(y.start),b=parse(y.end);return `${a.getDate()}. ${months[a.getMonth()]} ${a.getFullYear()}. – ${b.getDate()}. ${months[b.getMonth()]} ${b.getFullYear()}.`;}
