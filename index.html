@@ -2365,6 +2365,7 @@ function subjectUnits(subject){
  // actual Dashboard occurrences. Within a date, parallel groups are aligned by
  // their first, second, ... lesson of that type, even if their period IDs differ.
  const tracks={theory:new Map(),practice:new Map()};
+ const rowTrack=new Map();
  rows.forEach(row=>{
   const mapping=getCurriculumScheduleIndex().byLessonId[row.id];
   const assignmentId=mapping?.assignmentId||row.assignmentId;
