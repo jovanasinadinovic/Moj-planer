@@ -2373,6 +2373,7 @@ function subjectUnits(subject){
   const card=assignment?getClassCard(assignment.classId):null;
   const mode=card?getCurriculumCardType(card):curriculumRowType(row);
   if(mode!=='theory'&&mode!=='practice')return;
+  rowTrack.set(row.id,{mode});
   const date=mapping?.date||row.date||'';
   const periodId=mapping?.periodId||row.periodId||'';
   const start=mapping?.start||'';
