@@ -4238,7 +4238,7 @@ window.addEventListener('keydown',event=>{
 });
 
 document.getElementById('sidebarYearLabel').textContent=schoolYear.label;saveSchoolYears();saveScheduleRegimes();restorePreviousViewState();
-const SUBJECT_UNITS_CALENDAR_REBUILD='subject-units-calendar-rebuild-v3';
+const SUBJECT_UNITS_CALENDAR_REBUILD='subject-units-calendar-rebuild-v4';
 if(localStorage.getItem(SUBJECT_UNITS_CALENDAR_REBUILD)!=='yes'&&Array.isArray(weeklyAssignments)&&weeklyAssignments.length){if(rebuildSubjectUnitsFromRegularTimetable(true))localStorage.setItem(SUBJECT_UNITS_CALENDAR_REBUILD,'yes');}
 navRender();render();installPlannerUndoRedo();
 </script>
