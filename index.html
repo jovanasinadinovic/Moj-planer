@@ -821,12 +821,13 @@ button.schedule-event.schedule-event.meeting-entry small{
 .annual-day-events{display:flex;flex-direction:column;gap:2px;margin-top:3px;min-width:0}
 .annual-event-chip{display:flex;align-items:flex-start;gap:3px;width:100%;min-width:0;border:0;border-left:2px solid var(--annual-c);border-radius:3px;padding:2px 3px;background:var(--annual-bg);color:#435164;text-align:left;line-height:1.2;cursor:pointer}
 .annual-event-chip:hover{filter:brightness(.97);box-shadow:0 0 0 1px #b9c9da}
+.annual-event-number{display:inline-flex;flex:0 0 15px;width:15px;height:15px;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--annual-c) 55%,white);border-radius:50%;background:#fff;color:var(--annual-c);font-size:7px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
 .annual-event-time{flex:0 0 auto;font-size:7px;font-weight:800;color:var(--annual-c);font-variant-numeric:tabular-nums}
 .annual-event-name{min-width:0;flex:1;overflow:visible;display:block;font-size:8px;font-weight:700;line-height:1.15;white-space:nowrap}
 .annual-more{padding:1px 2px;color:#8190a1;font-size:7px;line-height:1.2}
 .annual-block-chip{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:3px;padding:2px 3px;background:#f3eee4;color:#9a7a4c;font-size:7px;text-align:left}
 @media(max-width:1050px){.annual-months-grid{grid-template-columns:1fr}}
-@media(max-width:650px){.annual-overview-intro{display:block}.annual-overview-actions{margin-top:12px;min-width:0}.annual-overview-summary{grid-template-columns:1fr}.annual-day{min-height:90px;padding:3px 2px}.annual-event-name,.annual-event-time{font-size:6px}.annual-event-chip{padding:2px 2px;gap:2px}.annual-day{min-height:90px;height:auto;overflow:visible}.annual-overview-intro h1{font-size:22px}}
+@media(max-width:650px){.annual-overview-intro{display:block}.annual-overview-actions{margin-top:12px;min-width:0}.annual-overview-summary{grid-template-columns:1fr}.annual-day{min-height:90px;padding:3px 2px}.annual-event-name,.annual-event-time{font-size:6px}.annual-event-number{flex-basis:13px;width:13px;height:13px;font-size:6px}.annual-event-chip{padding:2px 2px;gap:2px}.annual-day{min-height:90px;height:auto;overflow:visible}.annual-overview-intro h1{font-size:22px}}
 
 /* Annual Dashboard lesson-count summary */
 .annual-subject-counts{margin:0 0 16px;overflow:hidden;border:1px solid #e7ecf1;border-radius:13px;background:#fff;box-shadow:0 2px 8px rgba(36,51,70,.025)}
@@ -3347,7 +3348,7 @@ function timetableOccurrencesForDay(d){
   const curriculumUnits=getCurriculumUnitsForOccurrence(a.id,dateKey,a.periodId);
   const curriculumTitle=curriculumUnits.map(u=>u.title).filter(Boolean).join(' · ');
   return {
-   id:'generated-'+a.id+'-'+dateKey,generated:true,assignmentId:a.id,date:dateKey,
+   id:'generated-'+a.id+'-'+dateKey,generated:true,assignmentId:a.id,date:dateKey,periodId:a.periodId,
    start:p.start,end:minutesToTime(timeToMinutes(p.start)+p.duration),
    subject:c.subject,group:c.group,groupName:c.groupName||'',title:curriculumTitle||c.lessonType||'Predavanje',
    curriculumTitle,curriculumUnits,lessonType:c.lessonType||'Predavanje',
@@ -3866,6 +3867,18 @@ function annualSubjectShortCode(subject){
  const words=curriculumNormalize(subject||'').split(' ').filter(Boolean);
  return words.map(word=>word[0]).join('').toUpperCase()||'Ч';
 }
+function annualLessonOrdinal(item){
+ if(!item.generated||!item.assignmentId||!item.periodId)return '';
+ const ids=getCurriculumScheduleIndex().byOccurrence[item.assignmentId+'|'+item.date+'|'+item.periodId]||[];
+ const numbers=[];
+ ids.forEach(id=>{
+  const found=findUnit(id);if(!found)return;
+  const row=subjectUnits(found.subject).find(unit=>unit.id===id);
+  const number=Number(row?.autoOrder);
+  if(Number.isInteger(number)&&number>0&&!numbers.includes(number))numbers.push(number);
+ });
+ return numbers.sort((a,b)=>a-b).join('·');
+}
 function annualLessonChip(item){
  const pair=item.calendarEntry
   ?(item.kind==='meeting'?['#8b72b5','#f2eef8']:['#b18445','#f8f2e8'])
@@ -3878,11 +3891,13 @@ function annualLessonChip(item){
  const detail=item.calendarEntry
   ?item.title
   :[item.subject,item.group,item.groupName,item.lessonType,item.curriculumTitle||item.title].filter(Boolean).join(' · ');
+ const ordinal=annualLessonOrdinal(item);
  let action='';
  if(item.generated)action=`openScheduledOccurrence('${item.assignmentId}','${item.date}')`;
  else if(item.calendarEntry)action=`openCalendarEntry('${item.id}')`;
  else action=`openLesson('${item.id}')`;
- return `<button type="button" class="annual-event-chip" style="--annual-c:${pair[0]};--annual-bg:${pair[1]}" title="${esc(detail)}" onclick="${action}"><span class="annual-event-time">${esc(item.start||'')}</span><span class="annual-event-name">${esc(label)}</span></button>`;
+ const marker=ordinal?'<span class="annual-event-number" aria-label="Редни број часа">'+esc(ordinal)+'</span>':'';
+ return `<button type="button" class="annual-event-chip" style="--annual-c:${pair[0]};--annual-bg:${pair[1]}" title="${esc(detail)}" onclick="${action}">${marker}<span class="annual-event-name">${esc(label)}</span></button>`;
 }
 function renderAnnualMonth(entry){
  const year=entry.year,month=entry.month;
