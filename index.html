@@ -291,6 +291,7 @@
 
 .scheduled-unit-row{display:flex;align-items:center;gap:8px;border-top:1px solid #f0f2f5}
 .scheduled-unit-row .scheduled-unit-open{flex:1;min-width:0;border:0;background:transparent;padding:9px 2px;text-align:left;color:#455468;font:600 11px/1.5 Manrope;cursor:pointer}
+.scheduled-unit-number{display:inline-block;margin-right:5px;color:#5c789d;font-weight:800;white-space:nowrap}
 .scheduled-unit-row .scheduled-unit-open:hover{color:#557ba6;background:#f6f9fc}
 .copy-unit-btn{position:relative;flex:0 0 32px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:#171717;cursor:pointer;padding:0}
 .copy-unit-btn .copy-icon{display:block;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -2396,12 +2397,9 @@ function subjectUnits(subject){
   if(mode!=='theory'&&mode!=='practice')return;
   const sourceType=Object.prototype.hasOwnProperty.call(override,'type')?override.type:row.type;
   const normalizedType=curriculumNormalize(sourceType);
-  let numberMode='';
-  if(normalizedType.includes('provera'))numberMode='test';
-  else if(normalizedType.includes('sistematizacija'))numberMode='revision';
-  else if(normalizedType.includes('teorija')||normalizedType.includes('predavanje'))numberMode='theory';
-  else if(normalizedType.includes('vezbe')||normalizedType.includes('prakticna'))numberMode='practice';
-  else numberMode=mode;
+  // Tests and systematization retain their visible type, but their number
+  // continues the timetable track where they occur (lecture or exercise).
+  const numberMode=mode;
   rowTrack.set(row.id,{mode,numberMode});
   const date=mapping?.date||row.date||'';
   if(!date)return;
@@ -3622,8 +3620,14 @@ function openScheduledOccurrence(assignmentId,date){
  if(!a||!c||!p)return;
  const day=parse(date),detail=[c.lessonType||'Predavanje',c.group,c.groupName?'Grupa '+c.groupName:'',c.room?'Učionica '+c.room:''].filter(Boolean).join(' · ');
  const units=getCurriculumUnitsForOccurrence(assignmentId,date,a.periodId);
- const unitsHtml=units.length
-  ?'<div class="scheduled-curriculum-list"><b>Наставне јединице за овај час</b>'+units.map(u=>'<div class="scheduled-unit-row"><button class="scheduled-unit-open" type="button" title="Прикажи у листи наставних јединица" onclick="closeModal();openUnitInSubjectList(\''+u.id+'\')">'+esc(u.title)+'</button><button class="copy-unit-btn" type="button" data-title="'+esc(u.title)+'" aria-label="Kopiraj naziv nastavne jedinice" title="Kopiraj naziv" onclick="copyScheduledUnitTitle(this)"><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="14" rx="1.5"></rect><path d="M16 4H5.5A1.5 1.5 0 0 0 4 5.5V17"></path></svg></button></div>').join('')+'</div>'
+ const numberedUnits=units.map(u=>{
+  const found=findUnit(u.id);
+  const subjectRows=found?subjectUnits(found.subject):[];
+  const registered=subjectRows.find(row=>row.id===u.id);
+  return {...u,lessonNumber:registered?.autoOrder??''};
+ });
+ const unitsHtml=numberedUnits.length
+  ?'<div class="scheduled-curriculum-list"><b>Наставне јединице за овај час</b>'+numberedUnits.map(u=>'<div class="scheduled-unit-row"><button class="scheduled-unit-open" type="button" title="Прикажи у листи наставних јединица" onclick="closeModal();openUnitInSubjectList(\\''+u.id+'\\')">'+(u.lessonNumber!==''?'<span class="scheduled-unit-number">'+esc(u.lessonNumber)+'.</span> ':'')+esc(u.title)+'</button><button class="copy-unit-btn" type="button" data-title="'+esc(u.title)+'" aria-label="Kopiraj naziv nastavne jedinice" title="Kopiraj naziv" onclick="copyScheduledUnitTitle(this)"><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="14" rx="1.5"></rect><path d="M16 4H5.5A1.5 1.5 0 0 0 4 5.5V17"></path></svg></button></div>').join('')+'</div>'
   :'<div class="scheduled-curriculum-empty">За овај термин још није повезана наставна јединица.</div>';
  document.getElementById('overlay').innerHTML=
   '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">'+
