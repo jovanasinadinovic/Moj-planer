@@ -3207,15 +3207,10 @@ function handleSubjectUnitsPaste(event){
  const startIndex=domRows.indexOf(startRow);
  if(startIndex<0){alert('Прво изабери почетну картицу за унос.');return;}
  const available=domRows.length-startIndex;
- const defaultCount=Math.min(data.length,available);
- const answer=window.prompt('Копирано је '+data.length+' редова. Колико редова желиш да унесеш од почетне картице?',String(defaultCount));
- if(answer===null)return;
- const requested=Number(String(answer).trim());
- if(!Number.isInteger(requested)||requested<1){alert('Унеси цео број већи од нуле.');return;}
- if(requested>data.length){alert('У clipboard-у има само '+data.length+' копираних редова.');return;}
- if(requested>available){alert('Од изабране почетне картице тренутно је приказано још '+available+' редова. Учитај још картица или изабери ранију почетну картицу.');return;}
+ const requested=data.length;
+ if(requested>available){alert('У clipboard-у има '+requested+' редова, а од изабране почетне картице доступно је још '+available+'. Учитај још картица или изабери ранију почетну картицу.');return;}
  const destination=domRows.slice(startIndex,startIndex+requested);
- const dataToInsert=data.slice(0,requested);
+ const dataToInsert=data;
  const fieldMap={order:'order',date:'date',title:'title',type:'type',group:'group',status:'status',module:'module'};
  let changed=0;
  dataToInsert.forEach((cells,index)=>{
