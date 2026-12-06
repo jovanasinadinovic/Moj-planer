@@ -2144,10 +2144,10 @@ function getCurriculumScheduleIndex(){
      const trackCards=cards.filter(card=>getCurriculumCardType(card)===mode);
      const trackRows=groupRows.filter(row=>{
       let rowMode=curriculumRowType(row);
-      // Statika II-3 type labels may be deliberately cleared by the teacher.
-      // Its group still identifies the timetable track: whole class = lecture,
-      // subgroup = practice. This keeps date matching independent of the dropdown.
-      if(rowMode==="other"&&subject.id==="statika-2-3"){
+      // For Statika II-3 the timetable group defines the independent track:
+      // whole class = lecture; subgroup = practice. This also places tests and
+      // systematization in the correct track without changing their visible type.
+      if(subject.id==="statika-2-3"){
        rowMode=curriculumGroupKey(row.group)==="all"?"theory":"practice";
       }
       return rowMode===mode||(rowMode==="other"&&mode===modes[0]);
@@ -2311,7 +2311,7 @@ function syncMissingDashboardDateSlotsForAllSubjects(){
 
  localStorage.setItem('moj-planer-dashboard-sync-v4-report',JSON.stringify({
   ranAt:new Date().toISOString(),
-  removedTotal,
+  removedTotal:0,
   addedTotal,
   duplicateAssignmentsRemoved,
   countsBySubject,
@@ -2326,11 +2326,14 @@ function getCurriculumDateForLesson(id){
  return getCurriculumScheduleIndex().byLessonId[id]?.date||"";
 }
 function subjectUnits(subject){
+ const isStatikaII3=subject==='2-3 Статика и отпорност материјала';
  const base=(notionLessonRows2026_27[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true&&!String(mergedUnit(row).title||row.title||'').trim().startsWith('🟥 Блок')).map(row=>{
   const data=mergedUnit(row),override=unitOverrides[row.id]||{},mapping=getCurriculumScheduleIndex().byLessonId[row.id];
   const manualDateIsWorking=override.dateManuallySet===true&&override.date&&schoolDayInfo(override.date).type==='working';
   // Dashboard timetable occurrences are authoritative. Curriculum CSV dates are only a fallback.
-  const date=mapping?.date||(manualDateIsWorking?override.date:(row.date||''));
+  // For Statika II-3 only real Dashboard mappings may supply a date.
+  // Old CSV dates are not valid evidence that a lesson actually took place.
+  const date=isStatikaII3?(mapping?.date||''):(mapping?.date||(manualDateIsWorking?override.date:(row.date||'')));
   return {...data,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
  const added=(extraSubjectUnits[subject]||[]).filter(row=>unitOverrides[row.id]?.hiddenFromSubjectList!==true&&!String(mergedUnit(row).title||row.title||'').trim().startsWith('🟥 Блок')).map(row=>{
@@ -2339,7 +2342,9 @@ function subjectUnits(subject){
   // Use the same Dashboard-first rule for imported/additional lesson rows.
   const fallbackDate=manualDateIsWorking?override.date:(row.date||'');
   const savedDashboardDate=row.source==='regular-timetable'&&row.date&&schoolDayInfo(row.date).type==='working'?row.date:'';
-  const date=mapping?.date||(manualDateIsWorking?override.date:(savedDashboardDate||(fallbackDate&&schoolDayInfo(fallbackDate).type==='working'?fallbackDate:'')));
+  const date=isStatikaII3
+   ?(mapping?.date||(row.source==='dashboard-date-sync'||row.source==='regular-timetable'?savedDashboardDate:''))
+   :(mapping?.date||(manualDateIsWorking?override.date:(savedDashboardDate||(fallbackDate&&schoolDayInfo(fallbackDate).type==='working'?fallbackDate:'')));
   return {...row,...override,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
  const rows=base.concat(added);
@@ -2372,7 +2377,9 @@ function subjectUnits(subject){
   const assignmentId=mapping?.assignmentId||row.assignmentId;
   const assignment=assignmentId?weeklyAssignments.find(item=>item.id===assignmentId):null;
   const card=assignment?getClassCard(assignment.classId):null;
-  const mode=card?getCurriculumCardType(card):curriculumRowType(row);
+  const mode=isStatikaII3
+   ?(curriculumGroupKey(row.group)==='all'?'theory':'practice')
+   :(card?getCurriculumCardType(card):curriculumRowType(row));
   if(mode!=='theory'&&mode!=='practice')return;
   const sourceType=Object.prototype.hasOwnProperty.call(override,'type')?override.type:row.type;
   const normalizedType=curriculumNormalize(sourceType);
@@ -2380,7 +2387,9 @@ function subjectUnits(subject){
   // continues the timetable track where they occur (lecture or exercise).
   const numberMode=mode;
   rowTrack.set(row.id,{mode,numberMode});
-  const date=mapping?.date||row.date||'';
+  const date=isStatikaII3
+   ?(mapping?.date||(row.source==='dashboard-date-sync'||row.source==='regular-timetable'?row.date||'':''))
+   :(mapping?.date||row.date||'');
   if(!date)return;
   const periodId=mapping?.periodId||row.periodId||'';
   const start=mapping?.start||'';
