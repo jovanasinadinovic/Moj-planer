@@ -3020,8 +3020,8 @@ function rebuildSubjectUnitsFromRegularTimetable(silent=false){
   }
  }
  if(!matches.length){
-  alert('Нисам пронашла редовне časove u rasporedu za ovu školsku godinu. Ниједна наставна јединица није обрисана.');
-  return;
+  if(!silent)alert('Нисам пронашла редовне часове у распореду за ову школску годину. Ниједна наставна јединица није обрисана.');
+  return false;
  }
  const summary=notionSubjects2026_27.map(subject=>({name:subject.name,className:subject.className,count:matches.filter(x=>x.subjectKey===subject.notionSubject).length})).filter(x=>x.count);
  const total=matches.length;
@@ -3052,6 +3052,7 @@ function rebuildSubjectUnitsFromRegularTimetable(silent=false){
  activeUnitFilter='all';subjectUnitSearch='';subjectUnitVisibleCount=50;
  if(!silent)alert('Готово. Направљено је '+total+' празних картица из редовног распореда. Стара евиденција је сачувана у резервној копији.');
  if(!silent)renderSubjects();
+ return true;
 }
 
 function auditDashboardConnections(){
@@ -4249,7 +4250,7 @@ window.addEventListener('keydown',event=>{
 
 document.getElementById('sidebarYearLabel').textContent=schoolYear.label;saveSchoolYears();saveScheduleRegimes();restorePreviousViewState();
 const SUBJECT_UNITS_CALENDAR_REBUILD='subject-units-calendar-rebuild-v1';
-if(localStorage.getItem(SUBJECT_UNITS_CALENDAR_REBUILD)!=='yes'&&weeklyAssignments.length&&scheduleClasses.length){rebuildSubjectUnitsFromRegularTimetable(true);localStorage.setItem(SUBJECT_UNITS_CALENDAR_REBUILD,'yes');}
+if(localStorage.getItem(SUBJECT_UNITS_CALENDAR_REBUILD)!=='yes'&&weeklyAssignments.length&&scheduleClasses.length){if(rebuildSubjectUnitsFromRegularTimetable(true))localStorage.setItem(SUBJECT_UNITS_CALENDAR_REBUILD,'yes');}
 navRender();render();installPlannerUndoRedo();
 </script>
 </body>
