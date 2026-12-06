@@ -2356,14 +2356,47 @@ function subjectUnits(subject){
   const manualDateIsWorking=override.dateManuallySet===true&&override.date&&schoolDayInfo(override.date).type==='working';
   // Use the same Dashboard-first rule for imported/additional lesson rows.
   const fallbackDate=manualDateIsWorking?override.date:(row.date||'');
-  // The saved date on a regular-timetable row is the exact Dashboard occurrence
-  // used when the row was generated. Keep it visible even if the optional
-  // secondary occurrence index cannot be rebuilt (e.g. after an import).
   const savedDashboardDate=row.source==='regular-timetable'&&row.date&&schoolDayInfo(row.date).type==='working'?row.date:'';
-  const date=mapping?.date||(manualDateIsWorking?override.date:(savedDashboardDate|| (fallbackDate&&schoolDayInfo(fallbackDate).type==='working'?fallbackDate:'')));
+  const date=mapping?.date||(manualDateIsWorking?override.date:(savedDashboardDate||(fallbackDate&&schoolDayInfo(fallbackDate).type==='working'?fallbackDate:'')));
   return {...row,...override,date,scheduleMoved:override.dateManuallySet!==true&&!!mapping?.moved,movedFrom:mapping?.movedFrom||''};
  });
- return base.concat(added);
+ const rows=base.concat(added);
+ // Calculate separate chronological sequences for lectures and exercises from
+ // actual Dashboard occurrences. Parallel groups share the same slot and number.
+ const tracks={theory:new Map(),practice:new Map()};
+ const rowTrack=new Map();
+ rows.forEach(row=>{
+  const mapping=getCurriculumScheduleIndex().byLessonId[row.id];
+  const assignmentId=mapping?.assignmentId||row.assignmentId;
+  const assignment=assignmentId?weeklyAssignments.find(item=>item.id===assignmentId):null;
+  const card=assignment?getClassCard(assignment.classId):null;
+  const mode=card?getCurriculumCardType(card):curriculumRowType(row);
+  if(mode!=='theory'&&mode!=='practice')return;
+  const date=mapping?.date||row.date||'';
+  const periodId=mapping?.periodId||row.periodId||'';
+  const start=mapping?.start||'';
+  const slotKey=date?(date+'|'+(periodId||start||'same-day')):('unmapped|'+row.id);
+  rowTrack.set(row.id,{mode,slotKey});
+  const map=tracks[mode];
+  if(!map.has(slotKey))map.set(slotKey,{date,start,periodId,ids:[]});
+  map.get(slotKey).ids.push(row.id);
+ });
+ const autoNumbers={};
+ Object.entries(tracks).forEach(([mode,map])=>{
+  const slots=[...map.entries()].sort((a,b)=>
+   (a[1].date+a[1].start).localeCompare(b[1].date+b[1].start)||
+   String(a[1].periodId).localeCompare(String(b[1].periodId))
+  );
+  slots.forEach(([slotKey,slot],index)=>slot.ids.forEach(id=>{autoNumbers[id]=index+1;}));
+ });
+ return rows.map(row=>{
+  const track=rowTrack.get(row.id),override=unitOverrides[row.id]||{};
+  const autoType=track?.mode==='theory'?'Предавање':track?.mode==='practice'?'Вежбе':'';
+  return {...row,autoOrder:autoNumbers[row.id]??'',autoType,
+   displayOrder:Object.prototype.hasOwnProperty.call(override,'order')?override.order:(autoNumbers[row.id]??row.order??''),
+   displayType:Object.prototype.hasOwnProperty.call(override,'type')?override.type:(autoType||row.type||'')
+  };
+ });
 }
 function restoreHiddenSubjectUnits(){
  const s=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!s)return;
@@ -3214,7 +3247,7 @@ function renderSubjectUnitTable(){
  if(query)filtered=filtered.filter(x=>[x.title,x.module,x.type,x.group,x.date,x.notes].join(' ').toLocaleLowerCase('sr-RS').includes(query));
  const compareText=(a,b)=>String(a??'').localeCompare(String(b??''),'sr',{numeric:true,sensitivity:'base'});
  const compareDate=(a,b)=>{if(a.date&&b.date&&a.date!==b.date)return a.date.localeCompare(b.date);if(a.date&&!b.date)return -1;if(!a.date&&b.date)return 1;return 0;};
- const compareOrder=(a,b)=>Number(a.order??9999)-Number(b.order??9999);
+ const compareOrder=(a,b)=>Number(a.displayOrder??9999)-Number(b.displayOrder??9999);
  filtered=filtered.map((row,index)=>({...row,__sortIndex:index}));
  filtered.sort((a,b)=>{
   let result=0;
@@ -3237,15 +3270,15 @@ function renderSubjectUnitTable(){
   const selectedInSection=rows.filter(x=>selectedUnitIds.has(x.id));
   const sectionBulkBar=selectedInSection.length?'<div class="unit-bulk-bar"><strong>'+selectedInSection.length+' изабрано у овој групи</strong><button type="button" class="unit-bulk-delete" onclick="hideSelectedUnits()">Уклони из евиденције ('+selectedUnitIds.size+')</button><button type="button" class="unit-clear-selection" onclick="clearUnitSelection()">Поништи избор</button></div>':'';
   const rowHtml=rows.map((x,i)=>{
-   const n=x.order??(i+1),date=x.date||'';
+   const n=x.displayOrder??(i+1),date=x.date||'';
    const currentStatus=x.status||'';
    const statusOptions=['Планирано','Одржано','Померање','Отказано',''];
    const statusSelect=statusOptions.map(v=>`<option value="${esc(v)}" ${v===currentStatus?'selected':''}>${v||'Без статуса'}</option>`).join('');
    const typeOptions=['Предавање','Вежбе','Провера','Систематизација'];
-   const selectedType=x.type==='Теорија'?'Предавање':x.type;
+   const selectedType=(x.displayType||'')==='Теорија'?'Предавање':(x.displayType||'');
    const typeClass=({'Предавање':'lecture','Вежбе':'practice','Провера':'test','Систематизација':'revision'})[selectedType]||'';
    const typeSelect=`<select class="unit-type-select ${typeClass}" aria-label="Тип часа" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="changeUnitType('${x.id}',this.value)"><option value="">Изабери тип</option>${typeOptions.map(v=>`<option value="${v}" ${selectedType===v?'selected':''}>${v}</option>`).join('')}</select>`;
-   const orderValue=x.order===undefined||x.order===null?'':String(x.order);
+   const orderValue=x.displayOrder===undefined||x.displayOrder===null?'':String(x.displayOrder);
    return `<tr data-unit-id="${x.id}" class="unit-row-clickable ${selectedUnitIds.has(x.id)?'unit-selected':''} ${highlightedUnitId===x.id?'unit-highlighted':''}" style="--subject-accent:${s.color};--subject-tint:${s.background}" tabindex="0" aria-label="Selektuj nastavnu jedinicu: ${esc(x.title)}" onpointerdown="beginUnitDrag(event,'${x.id}')" onpointerenter="extendUnitDrag('${x.id}')" onclick="handleUnitRowClick(event,'${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleUnitSelection('${x.id}')}"><td class="unit-number"><input class="unit-order-input" type="number" min="1" step="1" value="${esc(orderValue)}" placeholder="—" aria-label="Редни број часа" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="changeUnitOrder('${x.id}',this.value)" onblur="changeUnitOrder('${x.id}',this.value)"></td><td class="unit-date"><div class="unit-date-control"><input class="unit-date-text" type="text" readonly value="${esc(date?formatDateShort(date):'')}" placeholder="dd.mm.gggg." aria-label="Klikni za promenu datuma nastavne jedinice" title="Klikni da izabereš datum" onclick="event.stopPropagation();showUnitCalendar(this,'${x.id}','${esc(date||'')}')"></div></td><td class="unit-title-cell"><div class="unit-title-inline-wrap"><b class="unit-title-inline ${x.title?'':'is-empty'}" contenteditable="true" spellcheck="false" role="textbox" aria-label="Измени назив наставне јединице" data-original="${esc(x.title||'')}" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()" onkeydown="handleInlineUnitTitleKey(event)" onblur="saveInlineUnitTitle('${x.id}',this)">${esc(x.title||'')}</b><button class="unit-open-card" onclick="event.stopPropagation();openLessonPage('${x.id}')">OPEN</button><button class="unit-hide-row" title="Ukloni iz mojih nastavnih jedinica" aria-label="Ukloni nastavnu jedinicu" onclick="event.stopPropagation();hideSubjectUnit('${x.id}')">×</button></div></td><td>${typeSelect}</td><td>${x.group?esc(x.group):'—'}</td><td><select class="unit-status-select ${g.css}" aria-label="Промени статус наставне јединице" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onchange="changeUnitStatus('${x.id}',this.value)">${statusSelect}</select></td></tr>`;
   }).join('');
   return `<section class="unit-status-section"><button class="unit-section-heading ${g.css}" aria-expanded="${open}" onclick="toggleUnitSectionOpen('${selectedSubjectId}','${g.key}')"><span class="unit-section-chevron ${open?'open':''}">›</span><span class="unit-section-label">${g.label}</span><span class="unit-section-count">${rows.length}</span><span class="unit-section-hint">${open?'Сакриј':'Прикажи'}</span></button>${open?`<div class="unit-table-meta">Укупно ${rows.length} јединица</div>${sectionBulkBar}<div class="unit-table-scroll"><table class="unit-table"><thead><tr><th>Бр.</th><th>Датум</th><th>Наставна јединица</th><th>Тип часа</th><th>Група</th><th>Статус</th></tr></thead><tbody>${rowHtml}</tbody></table></div>`:''}</section>`;
