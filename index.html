@@ -2362,9 +2362,9 @@ function subjectUnits(subject){
  });
  const rows=base.concat(added);
  // Calculate separate chronological sequences for lectures and exercises from
- // actual Dashboard occurrences. Parallel groups share the same slot and number.
+ // actual Dashboard occurrences. Within a date, parallel groups are aligned by
+ // their first, second, ... lesson of that type, even if their period IDs differ.
  const tracks={theory:new Map(),practice:new Map()};
- const rowTrack=new Map();
  rows.forEach(row=>{
   const mapping=getCurriculumScheduleIndex().byLessonId[row.id];
   const assignmentId=mapping?.assignmentId||row.assignmentId;
@@ -2375,19 +2375,31 @@ function subjectUnits(subject){
   const date=mapping?.date||row.date||'';
   const periodId=mapping?.periodId||row.periodId||'';
   const start=mapping?.start||'';
-  const slotKey=date?(date+'|'+(periodId||start||'same-day')):('unmapped|'+row.id);
-  rowTrack.set(row.id,{mode,slotKey});
-  const map=tracks[mode];
-  if(!map.has(slotKey))map.set(slotKey,{date,start,periodId,ids:[]});
-  map.get(slotKey).ids.push(row.id);
+  const group=curriculumGroupKey(row.group)||'all';
+  const slotKey=date?(group+'|'+(periodId||start||'same-day')):('unmapped|'+row.id);
+  const track=tracks[mode];
+  if(!track.has(date))track.set(date,new Map());
+  const groups=track.get(date);
+  if(!groups.has(group))groups.set(group,new Map());
+  const groupSlots=groups.get(group);
+  if(!groupSlots.has(slotKey))groupSlots.set(slotKey,{start,periodId,ids:[]});
+  groupSlots.get(slotKey).ids.push(row.id);
  });
  const autoNumbers={};
- Object.entries(tracks).forEach(([mode,map])=>{
-  const slots=[...map.entries()].sort((a,b)=>
-   (a[1].date+a[1].start).localeCompare(b[1].date+b[1].start)||
-   String(a[1].periodId).localeCompare(String(b[1].periodId))
-  );
-  slots.forEach(([slotKey,slot],index)=>slot.ids.forEach(id=>{autoNumbers[id]=index+1;}));
+ Object.values(tracks).forEach(track=>{
+  let nextNumber=1;
+  const dates=[...track.keys()].sort((a,b)=>String(a).localeCompare(String(b)));
+  dates.forEach(date=>{
+   const groups=track.get(date);
+   const orderedByGroup=[...groups.values()].map(groupSlots=>[...groupSlots.values()].sort((a,b)=>
+    String(a.start).localeCompare(String(b.start))||String(a.periodId).localeCompare(String(b.periodId))
+   ));
+   const lessonsThisDate=Math.max(0,...orderedByGroup.map(slots=>slots.length));
+   orderedByGroup.forEach(slots=>slots.forEach((slot,index)=>
+    slot.ids.forEach(id=>{autoNumbers[id]=nextNumber+index;})
+   ));
+   nextNumber+=lessonsThisDate;
+  });
  });
  return rows.map(row=>{
   const track=rowTrack.get(row.id),override=unitOverrides[row.id]||{};
