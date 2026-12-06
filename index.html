@@ -848,6 +848,19 @@ button.schedule-event.schedule-event.meeting-entry small{
 .annual-counts-table tfoot td:last-child{text-align:left}
 .annual-counts-foot{padding:10px 15px;border-top:1px solid #edf1f4;color:#8995a3;font-size:9px;line-height:1.5}
 @media(max-width:650px){.annual-counts-head{align-items:flex-start}.annual-counts-total{flex-direction:column;gap:0;text-align:right}.annual-counts-table th,.annual-counts-table td{padding:9px 10px}}
+
+/* Mobile lesson register: allow natural page scrolling and two-axis table touch scrolling */
+@media(max-width:720px){
+  html,body{height:auto!important;min-height:100%!important;overflow-y:auto!important;overscroll-behavior-y:auto!important}
+  .app,.main,.content,#mainContent,.subject-units-panel{height:auto!important;min-height:0!important;overflow:visible!important}
+  .main{display:block!important}
+  .content{overflow:visible!important}
+  .subject-units-panel{max-width:100%;width:100%;padding:10px!important}
+  .unit-status-section{max-width:100%;min-width:0}
+  .unit-table-scroll{display:block;width:100%;max-width:100%;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
+  .unit-table{min-width:760px}
+}
+
 </style>
 </head>
 <body>
