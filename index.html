@@ -3128,7 +3128,7 @@ function filterSubjectUnits(value){subjectUnitSearch=value||'';subjectUnitVisibl
 function loadMoreSubjectUnits(){subjectUnitVisibleCount+=50;renderSubjectUnitTable();}
 function toggleUnitSelection(id){if(selectedUnitIds.has(id))selectedUnitIds.delete(id);else selectedUnitIds.add(id);renderSubjectUnitTable();}
 function handleUnitRowClick(event,id){if(suppressUnitRowClick){suppressUnitRowClick=false;return;}if(event.target.closest('button,input,select'))return;toggleUnitSelection(id);}
-function beginUnitDrag(event,id){if(event.button!==0||event.target.closest('button,input,select'))return;unitDragActive=true;unitDragStartId=id;unitDragMoved=false;window.addEventListener('pointerup',endUnitDrag,{once:true});}
+function beginUnitDrag(event,id){if(event.pointerType!=='mouse'||event.button!==0||event.target.closest('button,input,select')){unitDragActive=false;unitDragStartId=null;unitDragMoved=false;return;}unitDragActive=true;unitDragStartId=id;unitDragMoved=false;window.addEventListener('pointerup',endUnitDrag,{once:true});}
 function extendUnitDrag(id){
  if(!unitDragActive||id===unitDragStartId)return;
  const visibleRows=Array.from(document.querySelectorAll('#subjectUnitTable tr[data-unit-id]'));
