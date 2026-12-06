@@ -2997,36 +2997,25 @@ function addSubjectUnits(){
 }
 
 function rebuildSubjectUnitsFromRegularTimetable(silent=false){
+ // Build directly from the same Dashboard occurrence source used by the audit.
+ // This guarantees the register count matches the Dashboard count exactly.
  const matches=[];
- const subjectsByClass=notionSubjects2026_27;
- for(let day=parse(schoolYear.start);key(day)<=schoolYear.end;day=plus(day,1)){
-  const dateKey=key(day);
-  if(schoolDayInfo(dateKey).type!=='working')continue;
-  const regime=getScheduleRegime(dateKey);if(!regime)continue;
-  const weekday=getEffectiveTimetableWeekday(dateKey);
-  for(const assignment of getUniqueWeeklyAssignments()){
-   if(assignment.parity!==regime.parity||Number(assignment.day)!==weekday)continue;
-   const card=getClassCard(assignment.classId);
-   const period=timetablePeriods.find(x=>x.id===assignment.periodId);
-   if(!card||!period||isClassOnBlockDate(dateKey,card.group,card.groupName))continue;
-   const subject=subjectsByClass.find(item=>
-    curriculumClassKey(item.className)===curriculumClassKey(card.group)&&
-    curriculumSubjectKey(item.name)===curriculumSubjectKey(card.subject)
-   );
-   if(!subject)continue;
-   const cardType=getCurriculumCardType(card);
-   const type=cardType==='theory'?'Предавање':cardType==='practice'?'Вежбе':(String(card.groupName||'').trim()?'Вежбе':'Предавање');
-   matches.push({subjectKey:subject.notionSubject,date:dateKey,type,group:card.groupName||'Цело одељење',period:Number(period.id.slice(1))||9999,periodId:period.id,start:period.start,assignmentId:assignment.id});
+ for(const subject of notionSubjects2026_27){
+  const slots=getDashboardOccurrencesForSubject(subject);
+  for(const slot of slots){
+   const type=slot.mode==='theory'?'Предавање':slot.mode==='practice'?'Вежбе':(String(slot.group||'').trim()?'Вежбе':'Предавање');
+   matches.push({subjectKey:subject.notionSubject,date:slot.date,type,group:slot.group||'Цело одељење',
+    period:slot.period,periodId:slot.periodId,start:slot.start,assignmentId:slot.assignmentId});
   }
  }
  if(!matches.length){
-  if(!silent)alert('Нисам пронашла редовне часове у распореду за ову школску годину. Ниједна наставна јединица није обрисана.');
+  if(!silent)alert('Нисам пронашла термине у Dashboard-у. Стара евиденција није промењена.');
   return false;
  }
  const summary=notionSubjects2026_27.map(subject=>({name:subject.name,className:subject.className,count:matches.filter(x=>x.subjectKey===subject.notionSubject).length})).filter(x=>x.count);
  const total=matches.length;
  const preview=summary.map(x=>x.className+' · '+x.name+': '+x.count).join('\\n');
- if(!silent&&!confirm('Ово ће архивирати стару евиденцију и направити нове празне картице само из редовног распореда. Dashboard, редовни распоред, празници и блок-настава остају нетакнути.\\n\\n'+preview+'\\n\\nУкупно нових картица: '+total+'\\n\\nНаставити?'))return;
+ if(!silent&&!confirm('Стара евиденција биће сачувана у архиви, а активне наставне јединице замењене празним картицама из Dashboard-а.\\n\\n'+preview+'\\n\\nУкупно термина: '+total+'\\n\\nНаставити?'))return false;
  const archiveKey='moj-planer-subject-units-archive-'+Date.now();
  const backup={createdAt:new Date().toISOString(),schoolYear:schoolYear.label,baseRows:notionLessonRows2026_27,extraRows:extraSubjectUnits,overrides:unitOverrides};
  localStorage.setItem(archiveKey,JSON.stringify(backup));
@@ -3035,22 +3024,22 @@ function rebuildSubjectUnitsFromRegularTimetable(silent=false){
  });
  extraSubjectUnits={};
  let serial=0;
- matches.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||a.subjectKey.localeCompare(b.subjectKey));
+ matches.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||a.subjectKey.localeCompare(b.subjectKey)||String(a.periodId).localeCompare(String(b.periodId)));
  for(const item of matches){
-  const id='timetable-unit-'+Date.now()+'-'+(++serial);
+  const id='dashboard-calendar-unit-'+Date.now()+'-'+(++serial);
   if(!Array.isArray(extraSubjectUnits[item.subjectKey]))extraSubjectUnits[item.subjectKey]=[];
   extraSubjectUnits[item.subjectKey].push({
    id,order:'',date:item.date,title:'',type:item.type,group:item.group,
    status:'Планирано',module:'',notes:'',period:item.period,periodId:item.periodId,
-   source:'regular-timetable',assignmentId:item.assignmentId
+   source:'dashboard-calendar-rebuild',assignmentId:item.assignmentId
   });
  }
  saveUnitOverrides();
  saveExtraSubjectUnits();
  curriculumScheduleIndexCache=null;
  selectedUnitIds.clear();selectedUnitId=null;highlightedUnitId=null;
- activeUnitFilter='all';subjectUnitSearch='';subjectUnitVisibleCount=50;
- if(!silent)alert('Готово. Направљено је '+total+' празних картица из редовног распореда. Стара евиденција је сачувана у резервној копији.');
+ activeUnitFilter='all';activeUnitGroupFilter='all';subjectUnitSearch='';subjectUnitVisibleCount=50;
+ if(!silent)alert('Готово. Направљено је '+total+' празних картица из Dashboard-а. Стара евиденција је архивирана.');
  if(!silent)renderSubjects();
  return true;
 }
@@ -4249,7 +4238,7 @@ window.addEventListener('keydown',event=>{
 });
 
 document.getElementById('sidebarYearLabel').textContent=schoolYear.label;saveSchoolYears();saveScheduleRegimes();restorePreviousViewState();
-const SUBJECT_UNITS_CALENDAR_REBUILD='subject-units-calendar-rebuild-v2';
+const SUBJECT_UNITS_CALENDAR_REBUILD='subject-units-calendar-rebuild-v3';
 if(localStorage.getItem(SUBJECT_UNITS_CALENDAR_REBUILD)!=='yes'&&Array.isArray(weeklyAssignments)&&weeklyAssignments.length){if(rebuildSubjectUnitsFromRegularTimetable(true))localStorage.setItem(SUBJECT_UNITS_CALENDAR_REBUILD,'yes');}
 navRender();render();installPlannerUndoRedo();
 </script>
