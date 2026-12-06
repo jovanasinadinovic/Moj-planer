@@ -3272,7 +3272,15 @@ function renderSubjectDetail(){
 }
 function renderSubjectUnitTable(){
  const s=notionSubjects2026_27.find(x=>x.id===selectedSubjectId);if(!s)return;
- const all=subjectUnits(s.notionSubject);
+ let all=subjectUnits(s.notionSubject);
+ // Build one continuous, chronological lesson sequence from the calendar-backed rows.
+ // Numbering is independent of status/group filters, so repeated group sessions each get their own number.
+ const chronological=[...all].sort((a,b)=>{
+  const ad=a.date||'9999-99-99',bd=b.date||'9999-99-99';
+  return ad.localeCompare(bd)||Number(a.displayOrder??9999)-Number(b.displayOrder??9999)||String(a.group||'').localeCompare(String(b.group||''),'sr',{numeric:true});
+ });
+ const autoOrderById=new Map(chronological.map((row,index)=>[row.id,index+1]));
+ all=all.map(row=>({...row,autoOrder:autoOrderById.get(row.id)}));
  const held=all.filter(x=>x.status==='Одржано').length,planned=all.filter(x=>x.status==='Планирано').length,moved=all.filter(x=>x.status==='Померање').length,cancelled=all.filter(x=>x.status==='Отказано').length,other=all.filter(x=>!x.status).length;
  const filters=[['all','Све',all.length],['Одржано','Одржано',held],['Планирано','Планирано',planned]];
  if(moved)filters.push(['Померање','Померање',moved]);
